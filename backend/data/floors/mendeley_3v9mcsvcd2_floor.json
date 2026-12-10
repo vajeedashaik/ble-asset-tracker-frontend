@@ -1,0 +1,89 @@
+{
+  "floor_id": "mendeley-3v9mcsvcd2",
+  "coordinate_unit": "m",
+  "bounds": {
+    "xmin": 0,
+    "xmax": 45,
+    "ymin": 0,
+    "ymax": 24
+  },
+  "geometry_source": "dataset",
+  "rooms": [],
+  "anchors": [
+    {
+      "anchor_id": "WAP1",
+      "x": 4.3,
+      "y": 5.0
+    },
+    {
+      "anchor_id": "WAP2",
+      "x": 8.0,
+      "y": 6.0
+    },
+    {
+      "anchor_id": "WAP3",
+      "x": 16.5,
+      "y": 3.0
+    },
+    {
+      "anchor_id": "WAP4",
+      "x": 23.0,
+      "y": 3.5
+    },
+    {
+      "anchor_id": "WAP5",
+      "x": 33.0,
+      "y": 5.0
+    },
+    {
+      "anchor_id": "WAP6",
+      "x": 38.0,
+      "y": 4.3
+    },
+    {
+      "anchor_id": "WAP7",
+      "x": 39.0,
+      "y": 11.2
+    },
+    {
+      "anchor_id": "WAP8",
+      "x": 33.5,
+      "y": 12.0
+    },
+    {
+      "anchor_id": "WAP9",
+      "x": 28.5,
+      "y": 12.0
+    },
+    {
+      "anchor_id": "WAP10",
+      "x": 20.0,
+      "y": 12.3
+    },
+    {
+      "anchor_id": "WAP11",
+      "x": 1.5,
+      "y": 11.4
+    },
+    {
+      "anchor_id": "WAP12",
+      "x": 4.0,
+      "y": 17.5
+    },
+    {
+      "anchor_id": "WAP13",
+      "x": 13.5,
+      "y": 10.0
+    },
+    {
+      "anchor_id": "WAP14",
+      "x": 17.8,
+      "y": 9.0
+    },
+    {
+      "anchor_id": "WAP15",
+      "x": 32.3,
+      "y": 9.0
+    }
+  ]
+}

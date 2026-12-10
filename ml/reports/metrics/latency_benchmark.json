@@ -1,0 +1,17 @@
+{
+  "scope": "LocalizationPredictor.predict(dict), single sample, in-process, fresh bundle load, after 20 warm-up calls",
+  "n": 1000,
+  "median_ms": 124.1794499946991,
+  "p95_ms": 137.29583498788998,
+  "max_ms": 219.23960000276566,
+  "mean_ms": 123.93275700055528,
+  "bundle_load_seconds": 6.404086300026393,
+  "model_version": "1.0.0+rf.20261210",
+  "inference_threads": 1,
+  "machine": {
+    "python": "3.12.4",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "processor": "Intel64 Family 6 Model 140 Stepping 2, GenuineIntel"
+  },
+  "not_measured": "ESP32 / Raspberry Pi / any embedded target"
+}

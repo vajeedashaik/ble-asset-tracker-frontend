@@ -1,0 +1,14 @@
+{
+  "seed": 42,
+  "n_test_devices": 3,
+  "cv_folds": 4,
+  "position_holdout_frac": 0.2,
+  "random_test_frac": 0.2,
+  "families": ["knn", "rf", "xgb", "mlp"],
+  "selection_tolerance": {"macro_f1": 0.01, "mean_error_m": 0.15},
+  "simplicity_order": ["knn", "rf", "mlp", "xgb"],
+  "missing_levels": [0, 1, 2, 0.25, 0.5],
+  "noise_levels_db": [0, 2, 5, 10],
+  "latency_samples": 500,
+  "smoothing": {"n_trajectories": 60, "steps": 40}
+}

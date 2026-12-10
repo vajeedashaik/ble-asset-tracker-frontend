@@ -1,0 +1,34 @@
+{
+  "_comment": "Mapping for Mendeley dataset 3v9mcsvcd2 v1 (CC BY 4.0, doi:10.17632/3v9mcsvcd2.1). -105 is the dataset's not-detected sentinel. No timestamp or session columns exist.",
+  "format": "wide",
+  "anchor_columns": {
+    "WAP1": "WAP1",
+    "WAP2": "WAP2",
+    "WAP3": "WAP3",
+    "WAP4": "WAP4",
+    "WAP5": "WAP5",
+    "WAP6": "WAP6",
+    "WAP7": "WAP7",
+    "WAP8": "WAP8",
+    "WAP9": "WAP9",
+    "WAP10": "WAP10",
+    "WAP11": "WAP11",
+    "WAP12": "WAP12",
+    "WAP13": "WAP13",
+    "WAP14": "WAP14",
+    "WAP15": "WAP15"
+  },
+  "label_columns": {
+    "true_x": "X",
+    "true_y": "Y",
+    "true_room_id": "ROOM_ID"
+  },
+  "device_column": "DEVICE",
+  "missing_sentinels": [
+    -105
+  ],
+  "rssi_valid_range": [
+    -127,
+    -1
+  ]
+}

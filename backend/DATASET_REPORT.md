@@ -1,5 +1,19 @@
 # DATASET_REPORT
 
+## Update 2026-12-10: primary dataset AUDITED (Phase 3)
+
+The primary dataset was downloaded manually and placed in `data/raw/mendeley_3v9mcsvcd2/` (gitignored). All 12 file
+SHA-256 values match the published checksums. The full audit is in **`../ml/ML_DATASET_AUDIT.md`**. Key facts:
+- 15,881 rows, 15 anchors (WAP1..WAP15), 11 devices, 14 rooms, 160 reference points.
+- -105 is the not-detected sentinel. There are no timestamps or sessions, and no room polygons are published.
+- Mapping used: `data/mappings/mendeley_3v9mcsvcd2.json`.
+- Dataset floor: `data/floors/mendeley_3v9mcsvcd2_floor.json` (anchors and bounds only, `rooms: []`).
+- Trained-mode replay: `python scripts/prepare_dataset.py --raw data/raw/mendeley_3v9mcsvcd2/104D.csv --mapping data/mappings/mendeley_3v9mcsvcd2.json --out data/processed/replay_104D.jsonl`. This gives 1452 records; 2 rows with no valid RSSI are dropped and 11 exact duplicates are flagged.
+
+The original 2026-12-07 status is kept below for history.
+
+---
+
 ## Status: **BLOCKED - primary dataset not audited**
 
 The audit of the real datasets could not be performed because the execution environment has no route to the

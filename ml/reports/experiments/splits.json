@@ -1,0 +1,64 @@
+{
+  "seed": 42,
+  "scenario_A_device_holdout": {
+    "dev_devices": [
+      "10B2",
+      "10CE",
+      "1210",
+      "1211",
+      "1212",
+      "121B",
+      "1F61",
+      "2055"
+    ],
+    "test_devices": [
+      "104D",
+      "121D",
+      "20B5"
+    ],
+    "n_dev_rows": 11523,
+    "n_test_rows": 4352,
+    "cv": "GroupKFold(4) over dev devices"
+  },
+  "scenario_B_position_holdout": {
+    "held_out_labels": [
+      "16_1_3",
+      "16_7_1",
+      "16_7_3",
+      "39_1_1",
+      "39_5_1",
+      "40_1_1",
+      "40_1_3",
+      "41_5_1",
+      "41_5_5",
+      "43_5_3",
+      "43_7_1",
+      "45_1_3",
+      "45_7_3",
+      "46_3_3",
+      "46_3_5",
+      "47_7_1",
+      "47_7_3",
+      "51_3_1",
+      "51_5_3",
+      "53_3_3",
+      "53_3_5",
+      "57_1_1",
+      "57_2_1",
+      "61_10_1",
+      "62_7_1",
+      "62_9_1",
+      "63_1_15",
+      "63_4_3",
+      "63_5_1",
+      "63_5_9"
+    ],
+    "n_train_rows": 12928,
+    "n_test_rows": 2947
+  },
+  "scenario_C_random_rows": {
+    "test_frac": 0.2,
+    "n_test_rows": 3175,
+    "note": "DIAGNOSTIC ONLY: repeated fingerprints of a position leak"
+  }
+}

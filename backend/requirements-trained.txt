@@ -1,0 +1,6 @@
+# Extra dependencies for MODEL_MODE=trained (loads ml/artifacts/localization_model.joblib).
+# Install on top of requirements.txt:  pip install -r requirements-trained.txt && pip install --no-deps -e ../ml
+numpy==2.5.5
+scikit-learn==1.10.0
+scipy==1.18.1
+xgboost==3.4.1
