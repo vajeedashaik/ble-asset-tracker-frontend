@@ -1,0 +1,43 @@
+{
+  "anchor_ids": [
+    "A1",
+    "A2",
+    "A3"
+  ],
+  "chronological": true,
+  "dropped_rows": {
+    "no_valid_rssi": 1
+  },
+  "exact_duplicate_rows_flagged_not_dropped": 0,
+  "invalid_label_values": 0,
+  "invalid_timestamps": 0,
+  "missing_sentinels": [
+    100
+  ],
+  "raw_file": "raw_fixture.csv",
+  "raw_sha256": "68cf8f1446c16c133520e63c684247647756acbc91992cab180433834255d07a",
+  "records_out": 11,
+  "replay_order": "source timestamp order",
+  "rows_in": 12,
+  "rssi_issue_examples": {
+    "non_numeric": [
+      "abc"
+    ],
+    "out_of_range": [
+      "-300"
+    ],
+    "sentinel": [
+      "100"
+    ]
+  },
+  "rssi_valid_range": [
+    -127,
+    -1
+  ],
+  "rssi_value_issues": {
+    "non_numeric": 1,
+    "out_of_range": 1,
+    "sentinel": 4
+  },
+  "source_row_definition": "1-based data-row number, header excluded"
+}

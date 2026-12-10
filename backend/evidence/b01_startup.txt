@@ -1,0 +1,102 @@
+### commit ff24944fef6244e8fe41d5d091975bbd6d1d9e10  |  Python 3.12.3  |  clean clone + fresh venv from requirements.txt
+$ python -m uvicorn app.main:app --host 127.0.0.1 --port 8000   (background)
+
+$ curl -i http://127.0.0.1:8000/health
+HTTP/1.1 200 OK
+date: Mon, 07 Dec 2026 03:24:39 GMT
+server: uvicorn
+content-length: 56
+content-type: application/json
+
+{"status":"ok","model_mode":"mock","dataset_ready":true}
+
+$ curl -i http://127.0.0.1:8000/docs
+HTTP/1.1 200 OK
+date: Mon, 07 Dec 2026 03:24:39 GMT
+server: uvicorn
+content-length: 1043
+content-type: text/html; charset=utf-8
+
+
+    <!DOCTYPE html>
+    <html>
+    <head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link type="text/css" rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui.css">
+
+$ curl -i http://127.0.0.1:8000/openapi.json
+HTTP/1.1 200 OK
+date: Mon, 07 Dec 2026 03:24:39 GMT
+server: uvicorn
+content-length: 7656
+content-type: application/json
+
+{"openapi":"3.1.0","info":{"title":"6G-Ready Smart Asset Tracker - Backend (PoC)","description":"Integration contract v1. Mock mode is ILLUSTRATIVE, not ML inference.","version":"1.0.0"},"paths":{"/health":{"get":{"tags":["health"],"summary":"Health","operationId":"health_health_get","responses":{"2
+
+$ curl -i http://127.0.0.1:8000/api/v1/floor
+HTTP/1.1 200 OK
+date: Mon, 07 Dec 2026 03:24:39 GMT
+server: uvicorn
+content-length: 462
+content-type: application/json
+
+{"floor_id":"floor-1","coordinate_unit":"m","bounds":{"xmin":0.0,"xmax":10.0,"ymin":0.0,"ymax":8.0},"geometry_source":"illustrative","rooms":[{"room_id":"R1","name":"Room 1 (illustrative)","polygon":[[0.0,0.0],[5.0,0.0],[5.0,8.0],[0.0,8.0]]},{"room_id":"R2","name":"Room 2 (illustrative)","polygon":[
+
+$ curl -i http://127.0.0.1:8000/api/v1/assets
+HTTP/1.1 200 OK
+date: Mon, 07 Dec 2026 03:24:39 GMT
+server: uvicorn
+content-length: 35
+content-type: application/json
+
+{"items":[],"replay_status":"idle"}
+
+$ curl -i http://127.0.0.1:8000/api/v1/assets/ghost/history
+HTTP/1.1 404 Not Found
+date: Mon, 07 Dec 2026 03:24:39 GMT
+server: uvicorn
+content-length: 69
+content-type: application/json
+
+{"error":{"code":"asset_not_found","message":"unknown asset: ghost"}}
+
+$ curl -i http://127.0.0.1:8000/api/v1/alerts?limit=0
+HTTP/1.1 422 Unprocessable Entity
+date: Mon, 07 Dec 2026 03:24:39 GMT
+server: uvicorn
+content-length: 105
+content-type: application/json
+
+{"error":{"code":"validation_error","message":"query.limit: Input should be greater than or equal to 1"}}
+
+$ routes in openapi.json:
+  GET /health
+  GET /api/v1/floor
+  GET /api/v1/assets
+  GET /api/v1/assets/{asset_id}/history
+  GET /api/v1/alerts
+  POST /api/v1/replay/start
+  POST /api/v1/replay/stop
+  POST /api/v1/replay/reset
+
+--- uvicorn log (startup/shutdown) ---
+INFO:     Started server process [1328]
+INFO:     Waiting for application startup.
+2026-12-07 03:24:39,215 INFO tracker: startup: model_mode=mock dataset=replay_fixture.jsonl
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
+INFO:     127.0.0.1:44802 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44812 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44820 - "GET /docs HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44830 - "GET /openapi.json HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44840 - "GET /api/v1/floor HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44842 - "GET /api/v1/assets HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44846 - "GET /api/v1/assets/ghost/history HTTP/1.1" 404 Not Found
+INFO:     127.0.0.1:44852 - "GET /api/v1/alerts?limit=0 HTTP/1.1" 422 Unprocessable Entity
+INFO:     127.0.0.1:44856 - "GET /openapi.json HTTP/1.1" 200 OK
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+2026-12-07 03:24:39,522 INFO tracker.replay: replay engine shut down
+2026-12-07 03:24:39,522 INFO tracker: shutdown complete
+INFO:     Application shutdown complete.
+INFO:     Finished server process [1328]

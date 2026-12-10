@@ -1,0 +1,11 @@
+{
+  "_comment": "FIXTURE mapping for the synthetic raw_fixture.csv. Real-dataset mapping must be written after the audit.",
+  "format": "wide",
+  "anchor_columns": {"A1": "rssi_a1", "A2": "rssi_a2", "A3": "rssi_a3"},
+  "label_columns": {"true_x": "x", "true_y": "y", "true_room_id": "room"},
+  "timestamp_column": "ts",
+  "device_column": "device",
+  "session_column": "session",
+  "missing_sentinels": [100],
+  "rssi_valid_range": [-127, -1]
+}

@@ -5,3 +5,8 @@ __pycache__/
 *.pyc
 data/
 *.csv
+
+# Backend synthetic fixtures are approved inputs; raw/processed data remain ignored.
+!backend/data/
+!backend/data/fixtures/
+!backend/data/fixtures/**

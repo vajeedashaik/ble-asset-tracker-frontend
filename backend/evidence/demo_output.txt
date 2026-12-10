@@ -1,0 +1,31 @@
+== /health -> {'status': 'ok', 'model_mode': 'mock', 'dataset_ready': True}
+== MOCK MODE: positions are illustrative, NOT ML inference; restricted room for demo: R2
+
+reset         -> {'replay_status': 'idle'}
+start         -> {'replay_status': 'running'}
+pause         -> {'replay_status': 'paused'}
+records while paused: 4 -> 4 (must be equal)  OK
+resume        -> {'replay_status': 'running'}
+final status  -> completed
+
+seq  source_timestamp          x      y     room  model_mode  rssi
+  1  2026-01-01T10:00:00.000Z   3.72   6.97  R1    mock        {'A1': -60.0, 'A2': -75.0, 'A3': -80.0}
+  2  2026-01-01T10:00:02.000Z   1.12   6.25  R1    mock        {'A1': -62.0, 'A2': -74.0, 'A3': -81.0}
+  3  2026-01-01T10:00:04.000Z    1.2   7.37  R1    mock        {'A1': -65.0, 'A2': -70.0, 'A3': -79.0}
+  4  2026-01-01T10:00:06.000Z   1.33   6.71  R1    mock        {'A1': -70.0, 'A2': -66.0, 'A3': -74.0}
+  5  2026-01-01T10:00:08.000Z    1.0   3.37  R1    mock        {'A1': -75.0, 'A2': -62.0, 'A3': -70.0}
+  6  2026-01-01T10:00:10.000Z   5.19   7.46  R2    mock        {'A1': None, 'A2': -60.0, 'A3': -68.0}
+  7  2026-01-01T10:00:12.000Z    4.3   7.04  R1    mock        {'A1': -80.0, 'A2': None, 'A3': -65.0}
+  8  2026-01-01T10:00:14.000Z   1.16   7.89  R1    mock        {'A1': -82.0, 'A2': -58.0, 'A3': None}
+  9  2026-01-01T10:00:18.000Z   9.57   3.88  R2    mock        {'A1': -78.0, 'A2': -61.0, 'A3': -66.0}
+ 10  2026-01-01T10:00:20.000Z   2.22   0.44  R1    mock        {'A1': -68.0, 'A2': -68.0, 'A3': -72.0}
+ 11  2026-01-01T10:00:22.000Z   6.85   2.13  R2    mock        {'A1': -61.0, 'A2': -76.0, 'A3': -82.0}
+
+alerts (3):
+  a-1 seq=6 Entered restricted zone R2
+  a-2 seq=9 Entered restricted zone R2
+  a-3 seq=11 Entered restricted zone R2
+
+reset        -> {'replay_status': 'idle'}
+state cleared after reset: True
+DEMO RESULT: PASS

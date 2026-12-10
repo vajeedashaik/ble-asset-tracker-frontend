@@ -1,0 +1,10 @@
+# Tested with Python 3.12.3 (spec asks for 3.11 - code uses no 3.12-only features; re-run tests on 3.11)
+fastapi==0.165.2
+uvicorn==0.55.0
+pydantic==2.14.4
+pandas==3.1.2
+python-dotenv==1.2.4
+joblib==1.6.0
+# test-only
+pytest==9.2.0
+httpx==0.29.0
