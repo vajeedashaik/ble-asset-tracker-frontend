@@ -175,14 +175,22 @@ def build_floor_figure(floor: Dict[str, Any], assets: List[Dict[str, Any]],
                        path_points=path_points, path_other_floor=path_other)
 
 
-def render_floor(st, floor: Dict[str, Any], assets: List[Dict[str, Any]], selected_id: Optional[str]) -> None:
-    ff = build_floor_figure(floor, assets, selected_id)
-    if ff.geometry_kind in ("illustrative", "unverified"):
-        st.warning(ff.geometry_note + " Do not read positions as real-world locations.")
-    elif ff.geometry_kind == "scatter":
-        st.info(ff.geometry_note)
-    st.plotly_chart(ff.fig, use_container_width=True, key="floor_chart",
-                    config={"displaylogo": False})
+COORDINATES_ONLY_NOTE = ("Coordinates only: floor metadata is unavailable, so no rooms, anchors or bounds are drawn. "
+                         "Coordinate frame not verified by this view.")
+
+
+def build_coordinates_figure(assets: List[Dict[str, Any]], selected_id: Optional[str] = None,
+                             height: int = 520) -> FloorFigure:
+    """Plain X/Y scatter of reported coordinates when /floor is unavailable (e.g. trained mode without verified
+    geometry). Nothing is invented: no rooms, anchors, bounds or floor filtering; out-of-bounds cannot be judged."""
+    pseudo = {"floor_id": None, "bounds": None, "rooms": [], "anchors": [], "geometry_source": None}
+    ff = build_floor_figure(pseudo, assets, selected_id, height=height)
+    ff.fig.update_layout(title=dict(text=COORDINATES_ONLY_NOTE), uirevision="coordinates-only")
+    ff.geometry_kind, ff.geometry_note = "coordinates_only", COORDINATES_ONLY_NOTE
+    return ff
+
+
+def _render_figure_notes(st, ff: FloorFigure) -> None:
     if ff.null_coord_ids:
         st.caption(f"{len(ff.null_coord_ids)} asset(s) have no coordinates and are not drawn: "
                    + ", ".join(ff.null_coord_ids))
@@ -192,3 +200,22 @@ def render_floor(st, floor: Dict[str, Any], assets: List[Dict[str, Any]], select
     if ff.other_floor_ids:
         st.caption(f"{len(ff.other_floor_ids)} asset(s) belong to another floor and are not overlaid: "
                    + ", ".join(ff.other_floor_ids))
+
+
+def render_coordinates_only(st, assets: List[Dict[str, Any]], selected_id: Optional[str]) -> None:
+    ff = build_coordinates_figure(assets, selected_id)
+    st.info(ff.geometry_note)
+    if ff.plotted:
+        st.plotly_chart(ff.fig, use_container_width=True, key="floor_chart", config={"displaylogo": False})
+    _render_figure_notes(st, ff)
+
+
+def render_floor(st, floor: Dict[str, Any], assets: List[Dict[str, Any]], selected_id: Optional[str]) -> None:
+    ff = build_floor_figure(floor, assets, selected_id)
+    if ff.geometry_kind in ("illustrative", "unverified"):
+        st.warning(ff.geometry_note + " Do not read positions as real-world locations.")
+    elif ff.geometry_kind == "scatter":
+        st.info(ff.geometry_note)
+    st.plotly_chart(ff.fig, use_container_width=True, key="floor_chart",
+                    config={"displaylogo": False})
+    _render_figure_notes(st, ff)

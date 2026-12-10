@@ -13,13 +13,18 @@ import streamlit as st  # noqa: E402
 
 from api_client import ApiResult, make_client  # noqa: E402
 from config import ConfigError, load_config  # noqa: E402
-from formatting import DASH, CONFIDENCE_KIND_LABELS, mean_confidence  # noqa: E402
+from formatting import (CONFIDENCE_KIND_LABELS, DASH, HEALTH_STATUS_COLORS, MODEL_MODE_COLORS,  # noqa: E402
+                        REPLAY_STATUS_COLORS, badge, effective_model_modes, mean_confidence, replay_hint)
 from views.alerts import render_alerts  # noqa: E402
 from views.assets import render_assets  # noqa: E402
-from views.floor import render_floor  # noqa: E402
+from views.floor import render_coordinates_only, render_floor  # noqa: E402
 from views.history import render_history  # noqa: E402
+from views.selected import render_selected  # noqa: E402
 
-st.set_page_config(page_title="BLE Asset Tracker", layout="wide")
+st.set_page_config(page_title="BLE Asset Tracker", page_icon="📡", layout="wide")
+
+# Replay states in which the backend treats Start as a no-op (completed/error need an explicit reset).
+START_BLOCKED = ("running", "completed", "error")
 
 
 @dataclass
@@ -55,6 +60,12 @@ def effective_selection(ids: List[str]) -> Optional[str]:
     return ids[0] if ids else sel  # keep remembered selection while data is temporarily missing
 
 
+def sidebar_signature(assets_data: Any) -> tuple:
+    """What the sidebar depends on. When the auto-refresh fragment sees it change, the whole app reruns so the
+    asset selector and the replay buttons never show stale state."""
+    return tuple(asset_ids(assets_data)), (assets_data or {}).get("replay_status")
+
+
 def run_action(name: str, client) -> None:
     fn = {"start": client.replay_start, "stop": client.replay_stop, "reset": client.replay_reset}[name]
     res = fn()
@@ -70,7 +81,9 @@ def run_action(name: str, client) -> None:
 def sidebar(cfg, client) -> None:
     sb = st.sidebar
     sb.header("Controls")
-    ids = asset_ids(cached("assets"))
+    assets_data = cached("assets")
+    st.session_state["_sb_sig"] = sidebar_signature(assets_data)
+    ids = asset_ids(assets_data)
     if ids:
         sel = effective_selection(ids)
         sb.selectbox("Asset", ids, index=ids.index(sel) if sel in ids else 0, key="_sel_widget",
@@ -78,18 +91,22 @@ def sidebar(cfg, client) -> None:
     else:
         sb.caption("Asset selector: no assets known yet.")
 
-    status = (cached("assets") or {}).get("replay_status")
+    status = (assets_data or {}).get("replay_status")
     off = cfg.demo_fixtures
     sb.subheader("Replay")
     if off:
         sb.caption("Replay controls are disabled in fixture mode (no backend).")
-    sb.button("Start / resume", disabled=off or status == "running", on_click=run_action, args=("start", client),
-              use_container_width=True)
-    sb.button("Pause", disabled=off or status not in (None, "running"), on_click=run_action,
+    else:
+        sb.markdown("Status: " + (badge(status, REPLAY_STATUS_COLORS.get(status, "gray")) if status else DASH))
+    sb.button("▶ Start / resume", disabled=off or status in START_BLOCKED, on_click=run_action,
+              args=("start", client), use_container_width=True, type="primary")
+    sb.button("⏸ Pause", disabled=off or status not in (None, "running"), on_click=run_action,
               args=("stop", client), use_container_width=True)
     sb.checkbox("Confirm reset (clears histories and alerts)", key="confirm_reset", disabled=off)
-    sb.button("Reset", disabled=off or not st.session_state.get("confirm_reset", False),
+    sb.button("↺ Reset", disabled=off or not st.session_state.get("confirm_reset", False),
               on_click=run_action, args=("reset", client), use_container_width=True)
+    if not off and status in ("completed", "error"):
+        sb.caption(replay_hint(status))
     flash = st.session_state.pop("flash", None)
     if flash:
         (sb.success if flash[0] == "success" else sb.error)(flash[1])
@@ -99,18 +116,59 @@ def sidebar(cfg, client) -> None:
     sb.slider("Refresh interval (s)", 1.0, 30.0, float(max(1.0, min(30.0, cfg.poll_seconds))), 0.5,
               key="interval")
     sb.button("Refresh now", use_container_width=True)
+    sb.divider()
     sb.caption(f"Mode: {'fixtures (MOCK DATA)' if off else 'backend'}  \nAPI: {cfg.api_base_url if not off else 'not used'}")
+    sb.caption("Software PoC: replays recorded BLE RSSI. No live hardware, no 6G connectivity, "
+               "no measured accuracy claims.")
+
+
+FAIL_FAST_SUFFIX = " (not retried within this refresh)"
 
 
 def show_errors(snaps: dict) -> None:
+    """One error box per distinct failure; identical failures (e.g. backend unreachable) are grouped."""
+    groups: dict = {}
     for label, s in snaps.items():
         if s is None or s.error is None:
             continue
-        msg = f"{label}: {s.error.error_code}: {s.error.error_message}"
-        if s.stale and s.at:
-            st.error(f"{msg}. Showing the last successful snapshot from {s.at:%H:%M:%S} UTC (STALE).")
+        stale_at = s.at if s.stale and s.at else None
+        key = (s.error.error_code, (s.error.error_message or "").replace(FAIL_FAST_SUFFIX, ""),
+               stale_at.strftime("%H:%M:%S") if stale_at else None)
+        groups.setdefault(key, []).append(label)
+    for (code, message, stale_at), labels in groups.items():
+        msg = f"{', '.join(labels)}: {code}: {message}"
+        if stale_at:
+            st.error(f"{msg}. Showing the last successful snapshot from {stale_at} UTC (STALE).")
         else:
             st.error(f"{msg}. No earlier snapshot is available.")
+
+
+def status_strip(client, health: Snap, modes: List[str], status: Optional[str], now: datetime) -> None:
+    """Header strip: data source, backend health, model mode, dataset readiness, replay status, last refresh."""
+    hd = health.data if isinstance(health.data, dict) else {}
+    if health.error and not health.stale:
+        backend = badge("unreachable / error", "red")
+    elif health.error:
+        backend = badge("error (stale data)", "red")
+    else:
+        hs = hd.get("status", DASH)
+        backend = badge(hs, HEALTH_STATUS_COLORS.get(hs, "gray"))
+    model = " ".join(badge(m + (" (illustrative)" if m == "mock" else ""), MODEL_MODE_COLORS.get(m, "gray"))
+                     for m in modes) or DASH
+    if client.is_fixture:
+        dataset = badge("fixtures", "violet")
+    elif "dataset_ready" in hd:
+        dataset = badge("ready", "green") if hd["dataset_ready"] else badge("not ready", "red")
+    else:
+        dataset = DASH
+    replay = badge(status, REPLAY_STATUS_COLORS.get(status, "gray")) if status else DASH
+    source = badge("fixtures (MOCK DATA)", "violet") if client.is_fixture else badge("backend API", "blue")
+    with st.container(border=True):
+        cols = st.columns([1.2, 1, 1.3, 1, 1, 1])
+        for col, (label, value) in zip(cols, [("Data source", source), ("Backend", backend), ("Model", model),
+                                              ("Dataset", dataset), ("Replay", replay),
+                                              ("Last refresh", f"{now:%H:%M:%S} UTC")]):
+            col.markdown(f"**{label}**  \n{value}")
 
 
 def dashboard(client, cfg) -> None:
@@ -118,6 +176,13 @@ def dashboard(client, cfg) -> None:
     floor = fetch("floor", client.floor())
     assets = fetch("assets", client.assets())
     alerts = fetch("alerts", client.alerts(50))
+
+    # Keep the sidebar (selector, button states) consistent with what the fragment just observed.
+    sig = sidebar_signature(assets.data)
+    if not client.is_fixture and st.session_state.get("_sb_sig") is not None and sig != st.session_state["_sb_sig"]:
+        st.session_state["_sb_sig"] = sig
+        st.rerun(scope="app")
+
     ids = asset_ids(assets.data)
     sel = effective_selection(ids)
     history = fetch(f"history:{sel}", client.history(sel, 100)) if sel else None
@@ -126,58 +191,60 @@ def dashboard(client, cfg) -> None:
     items = (assets.data or {}).get("items", [])
     status = (assets.data or {}).get("replay_status")
     alert_items = (alerts.data or {}).get("items", [])
-    modes = sorted({a["model_mode"] for a in items})
+    modes = effective_model_modes(health.data, items)
+    item_modes = {a["model_mode"] for a in items}
 
-    # status bar
-    c1, c2, c3, c4 = st.columns(4)
-    c1.markdown("**Replay of recorded RSSI**  \nnot live hardware")
-    if health.error and not health.stale:
-        c2.markdown("**Backend**  \nunreachable / error")
-    elif health.error:
-        c2.markdown("**Backend**  \nerror (stale data)")
-    else:
-        c2.markdown(f"**Backend**  \n{health.data['status']}" + (" (fixtures)" if client.is_fixture else ""))
-    c3.markdown("**Model mode**  \n" + (", ".join(modes) if modes else DASH))
-    c4.markdown(f"**Last refresh**  \n{now:%H:%M:%S} UTC")
-
+    status_strip(client, health, modes, status, now)
     show_errors({"Health": health, "Floor": floor, "Assets": assets, "Alerts": alerts, "History": history})
 
-    if "mock" in modes:
+    if "mock" in item_modes or (not items and modes == ["mock"]):
         st.warning("MOCK MODEL: positions come from a mock model and are illustrative only. "
                    "They are not ML inference and no accuracy is implied.")
-    if "trained" in modes:
+    if "trained" in item_modes:
         st.info("Trained-model output shown from a replay of recorded RSSI. "
                 "This dashboard makes no accuracy or latency claims.")
 
     # KPIs
     mc = mean_confidence(items)
     k1, k2, k3, k4 = st.columns(4)
-    k1.metric("Assets observed", len(items) if assets.data is not None else DASH)
-    k2.metric("Alerts (recent, max 50)", len(alert_items) if alerts.data is not None else DASH)
+    k1.metric("Assets observed", len(items) if assets.data is not None else DASH, border=True)
+    k2.metric("Alerts (recent, max 50)", len(alert_items) if alerts.data is not None else DASH, border=True)
     k3.metric("Mean confidence" + (f" ({CONFIDENCE_KIND_LABELS[mc.kind]})" if mc.kind else ""),
-              f"{mc.value:.2f}" if mc.value is not None else DASH, help=mc.note)
-    k4.metric("Replay status", status or DASH)
-    if status in ("completed", "paused"):
-        st.caption(f"Replay is {status}; markers will not change until it is started.")
+              f"{mc.value:.2f}" if mc.value is not None else DASH, help=mc.note, border=True)
+    k4.metric("Replay status", status or DASH, border=True)
+    hint = replay_hint(status)
+    if hint and not client.is_fixture:
+        st.caption(hint)
 
-    st.subheader("Floor view")
-    if floor.data:
-        render_floor(st, floor.data, items, sel)
-    else:
-        st.info("Floor metadata is unavailable, so the map cannot be drawn.")
+    left, right = st.columns([3, 2], gap="medium")
+    with left:
+        st.subheader("Floor view")
+        if floor.data:
+            render_floor(st, floor.data, items, sel)
+        elif items:
+            render_coordinates_only(st, items, sel)
+        else:
+            st.info("Floor metadata is unavailable, so the map cannot be drawn.")
+    with right:
+        st.subheader("Selected asset")
+        with st.container(border=True):
+            render_selected(st, floor.data, items, sel, now)
 
-    st.subheader("Assets")
-    render_assets(st, floor.data, items, now)
-
-    st.subheader(f"History: {sel}" if sel else "History")
-    render_history(st, floor.data, sel, (history.data or {}).get("items") if history else None)
-
-    st.subheader("Alerts (newest first)")
-    render_alerts(st, alert_items)
+    tab_assets, tab_history, tab_alerts = st.tabs(
+        ["Assets", f"History{': ' + sel if sel else ''}", f"Alerts ({len(alert_items)})"])
+    with tab_assets:
+        render_assets(st, floor.data, items, now)
+    with tab_history:
+        render_history(st, floor.data, sel, (history.data or {}).get("items") if history else None)
+    with tab_alerts:
+        st.caption("Newest first. Alerts are produced by the backend; none are generated in the browser.")
+        render_alerts(st, alert_items)
 
 
 def main() -> None:
-    st.title("BLE Asset Tracker: Frontend PoC")
+    st.title("📡 6G-Ready Smart Asset Tracker")
+    st.caption("Indoor localization dashboard: BLE RSSI fingerprinting with edge ML. "
+               "Replay of recorded RSSI, not live hardware.")
     try:
         cfg = load_config()
     except ConfigError as exc:

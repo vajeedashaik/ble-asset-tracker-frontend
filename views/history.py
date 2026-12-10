@@ -8,6 +8,8 @@ from formatting import is_number, sort_chronological
 from views.floor import build_floor_figure
 
 _COLORS = ["#0072B2", "#D55E00", "#009E73", "#CC79A7", "#E69F00", "#56B4E9", "#000000"]
+# Secondary encoding so anchor identity never relies on colour alone (CVD-safe).
+_SYMBOLS = ["circle", "square", "diamond", "triangle-up", "cross", "x", "star"]
 
 
 def build_rssi_figure(items: List[Dict[str, Any]]) -> go.Figure:
@@ -25,7 +27,8 @@ def build_rssi_figure(items: List[Dict[str, Any]]) -> go.Figure:
             xs.append(it.get("sequence"))
             ys.append(v if is_number(v) else None)
         fig.add_trace(go.Scatter(x=xs, y=ys, mode="lines+markers", name=anchor, connectgaps=False,
-                                 line=dict(color=_COLORS[i % len(_COLORS)]), marker=dict(size=5)))
+                                 line=dict(color=_COLORS[i % len(_COLORS)], width=2),
+                                 marker=dict(size=8, symbol=_SYMBOLS[i % len(_SYMBOLS)])))
     fig.update_layout(height=320, margin=dict(l=10, r=10, t=30, b=10), uirevision="rssi",
                       xaxis_title="Sequence (replay order)", yaxis_title="RSSI (dBm)",
                       legend=dict(orientation="h", yanchor="bottom", y=-0.35, xanchor="left", x=0))
@@ -45,6 +48,8 @@ def render_history(st, floor: Optional[Dict[str, Any]], asset_id: Optional[str],
         ff = build_floor_figure(floor, [], selected_id=asset_id, path_items=items, height=420)
         if ff.path_points:
             st.plotly_chart(ff.fig, use_container_width=True, key="history_path", config={"displaylogo": False})
+            st.caption("The path joins successive predicted positions in replay order. It is not a measured "
+                       "trajectory; mock-mode positions are illustrative only.")
         else:
             st.info("No history records with coordinates on the displayed floor.")
         if ff.path_other_floor:

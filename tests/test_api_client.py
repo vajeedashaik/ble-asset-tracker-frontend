@@ -145,3 +145,24 @@ def test_config_validation():
                 {"API_BASE_URL": "ftp://x"}):
         with pytest.raises(ConfigError):
             load_config(bad)
+
+
+def test_unreachable_backend_fails_fast_within_one_refresh_then_retries():  # F09 / I16 responsiveness
+    now = [100.0]
+    s = FakeSession(requests.exceptions.ConnectionError(), requests.exceptions.ConnectionError(),
+                    Resp(200, {"status": "ok", "model_mode": "mock", "dataset_ready": True}))
+    c = ApiClient("http://x", session=s, clock=lambda: now[0])
+    assert c.assets().error_code == "connection_error" and len(s.calls) == 2  # one GET retry
+    r = c.alerts()  # same refresh pass: no further network wait
+    assert r.error_code == "connection_error" and "not retried" in r.error_message and len(s.calls) == 2
+    now[0] += 2.0  # next poll cycle
+    assert c.health().ok and len(s.calls) == 3
+
+
+def test_post_is_never_short_circuited():
+    now = [0.0]
+    s = FakeSession(requests.exceptions.ConnectionError(), requests.exceptions.ConnectionError(),
+                    Resp(200, {"replay_status": "running"}))
+    c = ApiClient("http://x", session=s, clock=lambda: now[0])
+    c.health()
+    assert c.replay_start().ok and len(s.calls) == 3  # user action always reaches the network, once

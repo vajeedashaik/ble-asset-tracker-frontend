@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import math
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Dict, Optional
@@ -166,21 +167,40 @@ def parse_json_strict(text: str) -> Any:
 
 
 # ----------------------------------------------------------------------------- real client
+_UNREACHABLE_CODES = {"connection_error", "timeout"}
+# After a GET finds the backend unreachable, other GETs within this window fail fast instead of each waiting for
+# their own connect timeout (a refused localhost connect takes ~2 s on Windows). Shorter than the poll interval,
+# so the next refresh always tries the network again.
+FAIL_FAST_SECONDS = 1.5
+
+
 class ApiClient:
-    def __init__(self, base_url: str, timeout: float = TIMEOUT_SECONDS, session: Any = None):
+    def __init__(self, base_url: str, timeout: float = TIMEOUT_SECONDS, session: Any = None,
+                 clock: Callable[[], float] = time.monotonic):
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
         self.session = session or requests.Session()
         self.is_fixture = False
+        self._clock = clock
+        self._down: Optional[tuple] = None  # (until, ApiResult) after the backend was found unreachable
 
     def _request(self, method: str, path: str, params: Optional[dict] = None,
                  validator: Optional[Callable[[Any], None]] = None) -> ApiResult:
+        if method == "GET" and self._down is not None:
+            until, last = self._down
+            if self._clock() < until:
+                return ApiResult.failure(last.error_code, last.error_message + " (not retried within this refresh)")
+            self._down = None
         attempts = 2 if method == "GET" else 1  # retry GET once; never retry POST
         result = ApiResult.failure("unknown", "request not attempted")
         for _ in range(attempts):
             result, transient = self._once(method, path, params, validator)
             if result.ok or not transient:
-                return result
+                break
+        if result.ok:
+            self._down = None
+        elif result.error_code in _UNREACHABLE_CODES:
+            self._down = (self._clock() + FAIL_FAST_SECONDS, result)
         return result
 
     def _once(self, method, path, params, validator):

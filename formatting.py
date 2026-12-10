@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any, Dict, Iterable, List, Optional
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 DASH = "—"
 CONFIDENCE_KIND_LABELS = {
@@ -140,6 +140,48 @@ def split_assets(assets: Iterable[Dict[str, Any]], floor: Optional[Dict[str, Any
             if outside_bounds(a["x"], a["y"], bounds):
                 out.out_of_bounds.append(a)
     return out
+
+
+# ----------------------------------------------------------------------------- status badges
+# Streamlit markdown colour names. Status colours carry a text label too (never colour alone).
+REPLAY_STATUS_COLORS = {"running": "green", "paused": "orange", "completed": "blue", "idle": "gray", "error": "red"}
+HEALTH_STATUS_COLORS = {"ok": "green", "degraded": "orange", "fixtures": "violet"}
+MODEL_MODE_COLORS = {"mock": "orange", "trained": "blue"}
+
+
+def badge(text: str, color: str) -> str:
+    """Streamlit markdown background badge, e.g. ':green-background[running]'."""
+    safe = str(text).replace("[", "(").replace("]", ")")
+    return f":{color}-background[{safe}]"
+
+
+def effective_model_modes(health: Optional[Dict[str, Any]], items: Iterable[Dict[str, Any]]) -> List[str]:
+    """Model modes from the asset items; falls back to the backend's /health model_mode when no items exist."""
+    modes = sorted({a.get("model_mode") for a in items if a.get("model_mode")})
+    if not modes and isinstance(health, dict) and health.get("model_mode"):
+        modes = [health["model_mode"]]
+    return modes
+
+
+def replay_hint(status: Optional[str]) -> Optional[str]:
+    """Plain-language explanation of a replay state (backend: completed/error need an explicit reset)."""
+    return {
+        "idle": "Replay is idle. Press Start to replay recorded RSSI records.",
+        "paused": "Replay is paused; markers will not change until it is resumed.",
+        "completed": "Replay completed (end of dataset). Reset to replay again; there is no automatic loop.",
+        "error": "Replay stopped with an error. Reset to clear it and start again.",
+    }.get(status or "")
+
+
+def rssi_snapshot(asset: Optional[Dict[str, Any]]) -> Tuple[List[Tuple[str, float]], List[str]]:
+    """Split one RSSI map into (anchor, dBm) readings sorted by anchor id, and anchors with no reading (null)."""
+    readings, missing = [], []
+    for anchor, val in sorted(((asset or {}).get("rssi") or {}).items()):
+        if is_number(val):
+            readings.append((anchor, float(val)))
+        else:
+            missing.append(anchor)
+    return readings, missing
 
 
 def asset_rows(assets: Iterable[Dict[str, Any]], floor: Optional[Dict[str, Any]], now: datetime) -> List[Dict[str, str]]:
