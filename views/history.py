@@ -6,9 +6,9 @@ import plotly.graph_objects as go
 
 from formatting import is_number, sort_chronological
 from views.floor import build_floor_figure
-from views.simulation import style_chart
+from views.replay_panel import style_chart
 
-_COLORS = ["#3cf0d2", "#5aa9ff", "#ffb547", "#a68bff", "#ff8fb1", "#e6f06e", "#dde8f5"]
+_COLORS = ["#257de0", "#00b894", "#6a4ce2", "#ee7fac", "#008a17", "#f2a600", "#464a52"]
 # Secondary encoding so anchor identity never relies on colour alone (CVD-safe).
 _SYMBOLS = ["circle", "square", "diamond", "triangle-up", "cross", "x", "star"]
 

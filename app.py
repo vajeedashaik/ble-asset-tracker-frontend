@@ -1,4 +1,8 @@
-"""BLE asset tracker dashboard. Run from this directory: python -m streamlit run app.py"""
+"""BLE asset tracker dashboard. Run from this directory: python -m streamlit run app.py
+
+Three clearly separated modes: Simulation Lab (default, synthetic, client-side), Dataset Replay (backend replay of
+the public BLE dataset) and Live BLE (future extension, not operational). Select with ?mode=sim|replay|live.
+"""
 from __future__ import annotations
 
 import sys
@@ -20,10 +24,20 @@ from views.assets import render_assets  # noqa: E402
 from views.history import render_history  # noqa: E402
 from views.selected import render_selected  # noqa: E402
 
-from views.simulation import render_simulation  # noqa: E402
-from views.theme import COLOR_TONES, command_bar, inject_css, pill, side_label, tile, tile_row  # noqa: E402
+from simlab import render_sim_lab  # noqa: E402
+from views.replay_panel import render_replay_panel  # noqa: E402
+from views.theme import (COLOR_TONES, brand_bar, command_bar, inject_css, live_ble_placeholder, pill,  # noqa: E402
+                         side_label, tile, tile_row)
 
-st.set_page_config(page_title="BLE Asset Tracker", page_icon="📡", layout="wide")
+st.set_page_config(page_title="BLE Asset Tracker", page_icon="📡", layout="wide", initial_sidebar_state="auto")
+
+MODES = {"sim": "Simulation Lab", "replay": "Dataset Replay", "live": "Live BLE (future)"}
+MODE_KEYS = {label: key for key, label in MODES.items()}
+MODE_SUBTITLES = {
+    "sim": "Interactive simulation · virtual devices, synthetic RSSI",
+    "replay": "Dataset replay · recorded public BLE dataset",
+    "live": "Live BLE · future extension, not operational",
+}
 
 # Replay states in which the backend treats Start as a no-op (completed/error need an explicit reset).
 START_BLOCKED = ("running", "completed", "error")
@@ -232,7 +246,7 @@ def dashboard(client, cfg) -> None:
         st.caption(hint)
 
     history_items = (history.data or {}).get("items") if history else None
-    render_simulation(floor.data, items, sel, history_items)
+    render_replay_panel(floor.data, items, sel, history_items)
 
     tab_assets, tab_history, tab_alerts = st.tabs(["Assets", "Signal history", f"Alerts ({len(alert_items)})"])
     with tab_assets:
@@ -245,8 +259,27 @@ def dashboard(client, cfg) -> None:
         render_alerts(st, alert_items)
 
 
-def main() -> None:
-    inject_css()
+def current_mode() -> str:
+    if "mode_switch" not in st.session_state:
+        requested = st.query_params.get("mode")
+        st.session_state["mode_switch"] = MODES.get(requested, MODES["sim"])
+    return MODE_KEYS.get(st.session_state.get("mode_switch"), "sim")
+
+
+def header() -> str:
+    mode = current_mode()
+    left, right = st.columns([1, 1.3], vertical_alignment="center")
+    left.markdown(brand_bar(MODE_SUBTITLES[mode]), unsafe_allow_html=True)
+    with right:
+        # A horizontal radio styled as a segmented control (see theme.py): one mode is always selected.
+        st.radio("Mode", list(MODES.values()), key="mode_switch", horizontal=True, label_visibility="collapsed")
+    mode = current_mode()
+    if st.query_params.get("mode") != mode:
+        st.query_params["mode"] = mode
+    return mode
+
+
+def replay_mode() -> None:
     try:
         cfg = load_config()
     except ConfigError as exc:
@@ -267,6 +300,18 @@ def main() -> None:
 
     every = float(st.session_state.get("interval", cfg.poll_seconds)) if st.session_state.get("auto_refresh", True) else None
     st.fragment(run_every=every)(dashboard)(client, cfg)
+
+
+def main() -> None:
+    inject_css()
+    mode = header()
+    if mode == "sim":
+        # Fully client-side and isolated from the replay state; nothing here calls the backend.
+        render_sim_lab()
+    elif mode == "replay":
+        replay_mode()
+    else:
+        st.markdown(live_ble_placeholder(), unsafe_allow_html=True)
 
 
 main()

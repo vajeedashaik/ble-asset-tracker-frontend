@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BLE Simulation Lab</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="ic-phone" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.5 18.2h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="ic-laptop" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="10.5" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M2 19h20" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="ic-tag" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/></symbol>
+    <symbol id="ic-engine" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 2.5v2.5M15 2.5v2.5M9 19v2.5M15 19v2.5M2.5 9h2.5M2.5 15h2.5M19 9h2.5M19 15h2.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/></symbol>
+    <symbol id="ic-screen" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1.8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 20h6M12 16v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M7 12l3-3 2 2 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="ic-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></symbol>
+    <symbol id="ic-pause" viewBox="0 0 24 24"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/></symbol>
+    <symbol id="ic-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor"/></symbol>
+    <symbol id="ic-reset" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v4h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="ic-present" viewBox="0 0 24 24"><path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="ic-guide" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.5 8.5l5 3.5-5 3.5z" fill="currentColor"/></symbol>
+    <pattern id="hatch" width=".5" height=".5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width=".5" height=".5" fill="#fdf3f3"/><line x1="0" y1="0" x2="0" y2=".5" stroke="rgba(207,46,61,.28)" stroke-width=".12"/>
+    </pattern>
+  </defs>
+</svg>
+
+<div class="lab" id="lab">
+  <header class="lab-head">
+    <div class="lab-title">
+      <h1>Simulation Lab</h1>
+      <span class="sim-badge"><b>SIMULATION</b> Synthetic RSSI from a path-loss model. Not real-world measurements.</span>
+    </div>
+    <div class="run" role="group" aria-label="Simulation controls">
+      <span class="state" id="state" data-s="stopped" aria-live="polite"><i></i><span id="stateText">Stopped</span></span>
+      <button class="btn btn--primary" id="btnRun"><svg><use href="#ic-play"/></svg><span>Start</span></button>
+      <button class="btn" id="btnStop" title="Stop the run (keeps configuration)"><svg><use href="#ic-stop"/></svg><span>Stop</span></button>
+      <button class="btn" id="btnReset" title="Reset to the scenario's initial configuration"><svg><use href="#ic-reset"/></svg><span>Reset</span></button>
+      <label class="bar-group" title="Simulation speed"><span class="sr">Speed</span>
+        <select class="select" id="simSpeed" aria-label="Simulation speed">
+          <option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option>
+        </select>
+      </label>
+    </div>
+    <div class="tools">
+      <button class="btn" id="btnGuide"><svg><use href="#ic-guide"/></svg><span>Guided demo</span></button>
+      <button class="btn" id="btnPresent" aria-pressed="false"><svg><use href="#ic-present"/></svg><span>Present</span></button>
+    </div>
+  </header>
+
+  <nav class="scen" id="scenarios" aria-label="Demonstration scenarios"><span class="scen-label">Scenarios</span></nav>
+  <div class="scen-note" id="scenNote"></div>
+  <div class="issues" id="issues" aria-live="polite"></div>
+
+  <div class="grid">
+    <section class="card stage" id="stage" aria-label="Floor plan">
+      <div class="stage-bar">
+        <div class="seg" id="moveMode" role="group" aria-label="Asset movement mode">
+          <button data-m="drag" aria-pressed="true">Drag</button>
+          <button data-m="tap" aria-pressed="false">Tap to move</button>
+          <button data-m="route" aria-pressed="false">Route</button>
+          <button data-m="waypoints" aria-pressed="false">Waypoints</button>
+        </div>
+        <span class="bar-group" id="routeGroup" hidden>
+          <select class="select select--sm" id="routeSel" aria-label="Predefined route"></select>
+          <button class="btn btn--sm" id="btnFollow">Follow</button>
+        </span>
+        <span class="bar-group" id="wpGroup" hidden>
+          <span id="wpCount" class="muted">0 points</span>
+          <button class="btn btn--sm" id="btnWpRun">Walk</button>
+          <button class="btn btn--sm btn--ghost" id="btnWpClear">Clear</button>
+        </span>
+        <span class="bar-sep"></span>
+        <label class="bar-group" title="Asset walking speed">Asset
+          <input type="range" class="range" id="assetSpeed" min="0.3" max="3" step="0.1" value="1.2" aria-label="Asset movement speed">
+          <output class="mono" id="assetSpeedOut">1.2 m/s</output>
+        </label>
+      </div>
+      <div class="floor-wrap" id="floorWrap">
+        <svg id="floor" role="application" aria-label="Interactive floor plan. Drag devices to move them."></svg>
+        <div class="toasts" id="toasts" aria-live="polite"></div>
+        <div class="pop" id="pop" hidden></div>
+        <div class="guide" id="guide" hidden></div>
+      </div>
+      <div class="floor-cap"><span class="floor-hint" id="floorHint">Drag devices · tap a device for quick roles</span><span>Synthetic floor · illustrative geometry, not the public dataset's layout · grid = 1 m</span></div>
+      <div class="readout">
+        <div class="pos pos--truth"><div class="pos-k"><i></i>Actual (ground truth)</div><div class="pos-v" id="rTruth">—</div><div class="pos-r" id="rTruthRoom">—</div></div>
+        <div class="pos pos--est"><div class="pos-k"><i></i>Estimated by gateway</div><div class="pos-v" id="rEst">—</div><div class="pos-r" id="rEstRoom">—</div></div>
+        <div class="pos pos--err" id="rErrBox"><div class="pos-k">Error</div><div class="pos-v" id="rErr">—</div><div class="pos-r" id="rAlg">—</div></div>
+      </div>
+      <div class="legend">
+        <span><i class="lg lg--asset"></i>Moving asset (true position)</span>
+        <span><i class="lg lg--est"></i>Estimate</span>
+        <span><i class="lg lg--anchor"></i>Anchor</span>
+        <span><i class="lg lg--gw"></i>Gateway</span>
+        <span><i class="lg lg--line"></i>BLE observation</span>
+        <span><i class="lg lg--zone"></i>Restricted zone</span>
+        <span class="layers" id="layers" style="margin-left:auto"></span>
+      </div>
+    </section>
+
+    <aside class="card side" id="side">
+      <div class="tabs" role="tablist">
+        <button class="tab" role="tab" data-tab="live" aria-selected="true">Live</button>
+        <button class="tab" role="tab" data-tab="devices" aria-selected="false">Devices</button>
+        <button class="tab" role="tab" data-tab="env" aria-selected="false">Environment</button>
+      </div>
+      <div class="pane" data-pane="live">
+        <div class="sec"><div class="sec-h">Live metrics <small id="simClock" class="mono">t = 0.0 s</small></div><div class="stats" id="stats"></div></div>
+        <div class="sec"><div class="sec-h">RSSI at gateway <small>dBm, per anchor</small></div><div class="rssi-list" id="rssiList"></div></div>
+        <div class="sec"><div class="sec-h">Geofence alerts <small id="alertCount">0</small></div><div class="alerts" id="alerts"></div></div>
+      </div>
+      <div class="pane" data-pane="devices" hidden>
+        <div class="devs" id="devs"></div>
+        <div class="add">
+          <select class="select select--sm" id="addType" aria-label="New device type">
+            <option value="phone">Smartphone</option><option value="laptop">Laptop</option><option value="tag">BLE tag</option>
+          </select>
+          <button class="btn btn--sm" id="btnAdd">+ Add device</button>
+        </div>
+        <p class="note">Devices are virtual. Roles can be changed at any time, including while the simulation runs.</p>
+      </div>
+      <div class="pane" data-pane="env" hidden id="envPane"></div>
+    </aside>
+  </div>
+
+  <section class="card pipe" id="pipeline" aria-label="Data pipeline">
+    <div class="pipe-h"><h2 class="h2">Data pipeline</h2><span class="note">Updates automatically from the assigned roles</span></div>
+    <div class="flow" id="flow"></div>
+  </section>
+
+  <section class="charts">
+    <div class="card chart chart--rssi"><div class="chart-h"><h3>RSSI over time</h3><small>dBm at gateway · last 60 s · simulated</small></div><canvas id="cRssi"></canvas><div class="chart-leg" id="legRssi"></div></div>
+    <div class="card chart chart--err"><div class="chart-h"><h3>Localisation error</h3><small>metres · last 60 s · simulated</small></div><canvas id="cErr"></canvas><div class="chart-leg" id="legErr"></div></div>
+    <div class="card chart chart--xy"><div class="chart-h"><h3>Actual vs estimated position</h3><small>x and y (m) · last 60 s</small></div><canvas id="cXy"></canvas><div class="chart-leg" id="legXy"></div></div>
+    <div class="card chart chart--alg"><div class="chart-h"><h3>Algorithm comparison</h3><small>mean error (m), identical observations</small></div><canvas id="cAlg"></canvas><div class="chart-leg" id="legAlg"></div></div>
+  </section>
+
+  <p class="foot">
+    Everything on this page is simulated in your browser: synthetic floor geometry, RSSI from a log-distance path-loss model with
+    configurable noise, wall attenuation and packet loss, and fingerprint models trained on a synthetic survey of this floor.
+    Errors shown are simulation results, not real-world experimental results, and the real-dataset model is not used here.
+  </p>
+</div>
+
+<script src="engine.js"></script>
+<script src="charts.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

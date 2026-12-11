@@ -10,9 +10,9 @@ from formatting import (DASH, fmt_confidence, fmt_num, fmt_ts, is_number, room_l
                         sort_chronological, split_assets)
 
 # HUD palette (see views/theme.py). Shapes and dash styles still carry meaning without colour.
-C_ASSET, C_SELECTED, C_ANCHOR, C_OOB, C_PATH = "#a68bff", "#3cf0d2", "#5aa9ff", "#ff5a6e", "#3cf0d2"
-C_ROOM_LINE, C_ROOM_FILL = "rgba(60,240,210,0.55)", "rgba(60,240,210,0.035)"
-C_RESTRICTED_LINE, C_RESTRICTED_FILL = "#ffb547", "rgba(255,181,71,0.08)"
+C_ASSET, C_SELECTED, C_ANCHOR, C_OOB, C_PATH = "#464a52", "#ee6a2a", "#257de0", "#cf2e3d", "#ee6a2a"
+C_ROOM_LINE, C_ROOM_FILL = "rgba(23,24,27,0.45)", "rgba(255,255,255,0.9)"
+C_RESTRICTED_LINE, C_RESTRICTED_FILL = "#cf2e3d", "rgba(207,46,61,0.06)"
 
 
 @dataclass
@@ -101,14 +101,14 @@ def build_floor_figure(floor: Dict[str, Any], assets: List[Dict[str, Any]],
         ys_all += py
     if label_t:
         fig.add_trace(go.Scatter(x=label_x, y=label_y, mode="text", text=label_t, showlegend=False,
-                                 hoverinfo="skip", textfont=dict(size=11, color="#4d627a")))
+                                 hoverinfo="skip", textfont=dict(size=11, color="#464a52")))
 
     # anchors
     if anchors:
         fig.add_trace(go.Scatter(
             x=[a["x"] for a in anchors], y=[a["y"] for a in anchors], mode="markers+text", name="Anchor",
             text=[a["anchor_id"] for a in anchors], textposition="top center",
-            marker=dict(symbol="triangle-up", size=13, color=C_ANCHOR, line=dict(color="#05080d", width=1)),
+            marker=dict(symbol="triangle-up", size=13, color=C_ANCHOR, line=dict(color="#ffffff", width=1)),
             hoverinfo="text", hovertext=[f"Anchor {a['anchor_id']}<br>X: {a['x']} m, Y: {a['y']} m" for a in anchors]))
         xs_all += [a["x"] for a in anchors]
         ys_all += [a["y"] for a in anchors]
@@ -151,9 +151,9 @@ def build_floor_figure(floor: Dict[str, Any], assets: List[Dict[str, Any]],
         else:
             groups["normal"].append(a)
     style = {
-        "normal": ("Asset", dict(symbol="circle", size=14, color=C_ASSET, line=dict(color="#05080d", width=1))),
+        "normal": ("Asset", dict(symbol="circle", size=14, color=C_ASSET, line=dict(color="#ffffff", width=1))),
         "oob": ("Asset (out of bounds)", dict(symbol="x", size=15, color=C_OOB, line=dict(color=C_OOB, width=3))),
-        "selected": ("Selected asset", dict(symbol="diamond", size=19, color=C_SELECTED, line=dict(color="#05080d", width=2))),
+        "selected": ("Selected asset", dict(symbol="diamond", size=19, color=C_SELECTED, line=dict(color="#ffffff", width=2))),
     }
     for key in ("normal", "oob", "selected"):
         items = groups[key]

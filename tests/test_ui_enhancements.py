@@ -12,7 +12,7 @@ sys.path.insert(0, str(ROOT))
 from formatting import badge, effective_model_modes, replay_hint, rssi_snapshot  # noqa: E402
 from views.floor import COORDINATES_ONLY_NOTE, build_coordinates_figure, build_floor_figure  # noqa: E402
 from views.selected import build_rssi_snapshot_figure  # noqa: E402
-from views.simulation import perspective_view, style_chart  # noqa: E402
+from views.replay_panel import perspective_view, style_chart  # noqa: E402
 
 APP = str(ROOT / "app.py")
 FIX = ROOT / "fixtures"
@@ -93,6 +93,7 @@ def run_app(monkeypatch, url):
         monkeypatch.delenv(k, raising=False)
     monkeypatch.setenv("API_BASE_URL", url)
     at = AppTest.from_file(APP, default_timeout=30)
+    at.query_params["mode"] = "replay"  # the Simulation Lab is the default page now
     at.run()
     return at
 
@@ -174,6 +175,7 @@ def test_frame_inspector_clamps_stale_slider_after_history_shrink(monkeypatch, s
         monkeypatch.delenv(k, raising=False)
     monkeypatch.setenv("API_BASE_URL", stub.url)
     at = AppTest.from_file(APP, default_timeout=30)
+    at.query_params["mode"] = "replay"  # the Simulation Lab is the default page now
     at.run()
     assert not at.exception
     # Enable frame inspection at frame 5 of 5

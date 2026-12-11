@@ -22,6 +22,7 @@ def run_app(monkeypatch, **env):
     for k, v in env.items():
         monkeypatch.setenv(k, v)
     at = AppTest.from_file(APP, default_timeout=30)
+    at.query_params["mode"] = "replay"  # the Simulation Lab is the default page now
     at.run()
     return at
 
@@ -91,6 +92,7 @@ def test_503_then_stale_snapshot_then_recovery(monkeypatch, stub):  # F09
         monkeypatch.delenv(k, raising=False)
     monkeypatch.setenv("API_BASE_URL", stub.url)
     at = AppTest.from_file(APP, default_timeout=30)
+    at.query_params["mode"] = "replay"  # the Simulation Lab is the default page now
     at.run()
     assert any("demo-01" in str(v) for v in at.dataframe[0].value["ID"])
     stub.set("GET", "/api/v1/assets", 503, {"error": {"code": "model_unavailable", "message": "loading"}})
@@ -110,6 +112,7 @@ def test_snapshot_change_updates_table(monkeypatch, stub):  # F03 (data path; ti
         monkeypatch.delenv(k, raising=False)
     monkeypatch.setenv("API_BASE_URL", stub.url)
     at = AppTest.from_file(APP, default_timeout=30)
+    at.query_params["mode"] = "replay"  # the Simulation Lab is the default page now
     at.run()
     moved = copy.deepcopy(data)
     moved["items"][0].update(x=4.0, y=5.0, observed_at="2026-12-05T12:00:20Z", sequence=9)

@@ -1,4 +1,4 @@
-"""Floor + target panels of the replay console (HUD styling)."""
+"""Floor + target panels of the Dataset Replay mode (lab paper theme)."""
 from html import escape
 
 import plotly.graph_objects as go
@@ -10,22 +10,22 @@ from views.theme import MONO, PALETTE as P, panel_head, readout
 
 INK = "rgba(0,0,0,0)"
 MUTED = P["muted"]
-CYAN = P["cyan"]
-AMBER = P["amber"]
+ACCENT = P["orange"]  # predicted positions are orange in every mode
+RED = P["red"]
 CHART_CONFIG = {"displaylogo": False, "scrollZoom": False}
 
 
 def style_chart(fig):
     fig.update_layout(
-        template="plotly_dark", paper_bgcolor=INK, plot_bgcolor=INK,
-        font=dict(color=MUTED, size=11, family=MONO),
-        hoverlabel=dict(bgcolor=P["panel_hi"], bordercolor=P["cyan_dim"], font_color=P["text"],
+        template="plotly_white", paper_bgcolor=INK, plot_bgcolor=INK,
+        font=dict(color=P["ink_2"], size=11, family=MONO),
+        hoverlabel=dict(bgcolor=P["ink"], bordercolor=P["ink"], font_color="#ffffff",
                         font_family=MONO),
     )
-    fig.update_xaxes(gridcolor="rgba(120,170,220,.08)", zerolinecolor=P["line"], linecolor=P["line"],
-                     tickfont=dict(color=P["dim"]), automargin=True)
-    fig.update_yaxes(gridcolor="rgba(120,170,220,.08)", zerolinecolor=P["line"], linecolor=P["line"],
-                     tickfont=dict(color=P["dim"]), automargin=True)
+    fig.update_xaxes(gridcolor="rgba(23,24,27,.06)", zerolinecolor=P["line"], linecolor=P["line"],
+                     tickfont=dict(color=P["muted"]), automargin=True)
+    fig.update_yaxes(gridcolor="rgba(23,24,27,.06)", zerolinecolor=P["line"], linecolor=P["line"],
+                     tickfont=dict(color=P["muted"]), automargin=True)
     return fig
 
 
@@ -54,7 +54,7 @@ def add_selection_halo(fig):
         return
     for size, alpha in ((46, .06), (32, .12)):
         fig.add_trace(go.Scatter(x=sel.x, y=sel.y, mode="markers", showlegend=False, hoverinfo="skip",
-                                 name="_halo", marker=dict(size=size, color=f"rgba(60,240,210,{alpha})",
+                                 name="_halo", marker=dict(size=size, color=f"rgba(238,106,42,{alpha})",
                                                            line=dict(width=0))))
     # Plotly only allows reordering existing traces: move the halos just below the selected marker.
     traces = list(fig.data)
@@ -87,7 +87,7 @@ def perspective_view(plan, revision):
     dx = (xr[1] - xr[0]) or 1.0
     dy = (yr[1] - yr[0]) or 1.0
     y_ratio = max(0.2, min(5.0, dy / dx))
-    axis = dict(showbackground=True, backgroundcolor=P["bg"], gridcolor=P["line_hi"], zeroline=False)
+    axis = dict(showbackground=True, backgroundcolor=P["surface_2"], gridcolor=P["line_2"], zeroline=False)
     fig.update_layout(
         height=470, margin=dict(l=0, r=0, t=0, b=54), uirevision=revision,
         legend=dict(orientation="h", y=-.10, yanchor="top", font_size=10),
@@ -103,7 +103,7 @@ def perspective_view(plan, revision):
 
 def _strength_color(dbm):
     if dbm >= -65:
-        return P["cyan"]
+        return P["green"]
     if dbm >= -80:
         return P["blue"]
     return P["amber"]
@@ -125,9 +125,9 @@ def render_signal_levels(observation):
     fig = go.Figure(go.Bar(
         x=[value - baseline for value in values], base=baseline,
         y=labels, orientation="h", marker=dict(color=[_strength_color(v) for v in values], line=dict(width=0)),
-        marker_pattern=dict(shape="|", fgcolor=P["panel"], size=7, solidity=.18),
+        marker_pattern=dict(shape="|", fgcolor=P["surface"], size=7, solidity=.18),
         text=[f"{value:g} dBm" for value in values], textposition="outside", cliponaxis=False,
-        textfont=dict(color=P["text"], family=MONO, size=11), width=.55,
+        textfont=dict(color=P["ink"], family=MONO, size=11), width=.55,
         customdata=values, hovertemplate="%{y} · %{customdata:g} dBm<extra></extra>",
     ))
     fig.update_layout(
@@ -147,19 +147,19 @@ def _recolor_floor(fig):
     for trace in fig.data:
         if trace.fill == "toself":
             restricted = trace.legendgroup == "restricted"
-            trace.line.color = AMBER if restricted else "rgba(60,240,210,.55)"
+            trace.line.color = RED if restricted else "rgba(23,24,27,.45)"
             trace.line.width = 1.4
-            trace.fillcolor = "rgba(255,181,71,.08)" if restricted else "rgba(60,240,210,.035)"
+            trace.fillcolor = "rgba(207,46,61,.06)" if restricted else "rgba(255,255,255,.9)"
         elif trace.mode == "text":
-            trace.textfont.color = P["dim"]
+            trace.textfont.color = P["ink_2"]
             trace.textfont.family = MONO
             trace.textfont.size = 11
         elif trace.name == "Selected asset":
-            trace.marker.color = CYAN
+            trace.marker.color = ACCENT
             trace.marker.size = 15
-            trace.marker.line.color = P["bg"]
+            trace.marker.line.color = "#ffffff"
             trace.marker.line.width = 2
-            trace.textfont.color = CYAN
+            trace.textfont.color = ACCENT
             trace.textfont.family = MONO
         elif trace.name == "Asset (out of bounds)":
             trace.marker.color = P["red"]
@@ -172,23 +172,23 @@ def _recolor_floor(fig):
             trace.textfont.color = P["blue"]
             trace.textfont.family = MONO
         elif trace.name == "Asset":
-            trace.marker.color = P["violet"]
-            trace.marker.line.color = P["bg"]
+            trace.marker.color = P["ink_2"]
+            trace.marker.line.color = "#ffffff"
         elif trace.name and trace.name.startswith("History path"):
-            trace.line.color = "rgba(60,240,210,.55)"
+            trace.line.color = "rgba(238,106,42,.6)"
             trace.line.width = 1.5
-            trace.marker.color = CYAN
+            trace.marker.color = ACCENT
             trace.marker.size = 4
             trace.name = "Position trail"
 
 
-def render_simulation(floor, assets, selected_id, history):
+def render_replay_panel(floor, assets, selected_id, history):
     ordered = sort_chronological(history or [])
     selected = next((asset for asset in assets if asset["asset_id"] == selected_id), None)
     floor_data = floor or {"geometry_source": None}
     left, right = st.container(key="simulation_layout").columns([2.5, 1.15], gap="medium")
 
-    with right, st.container(border=True, key="hud_target"):
+    with right, st.container(border=True, key="ui_target"):
         st.markdown(panel_head("Target", meta="replay inspector"), unsafe_allow_html=True)
         inspect = st.toggle("Inspect recorded frames", disabled=not ordered, key="inspect_frames")
         observation = selected
@@ -213,7 +213,7 @@ def render_simulation(floor, assets, selected_id, history):
         show_trail = c1.checkbox("Trail", value=True, key="simulation_trail")
         show_links = c2.checkbox("Links", value=True, disabled=not has_anchors, key="simulation_links")
         if observation:
-            st.markdown(f'<div class="hud-target">{escape(observation["asset_id"])}</div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="ui-target">{escape(observation["asset_id"])}</div>', unsafe_allow_html=True)
             st.markdown(readout([
                 ("Room", room_label(floor, observation.get("room_id"))),
                 ("X / Y", f"{fmt_num(observation.get('x'))} m / {fmt_num(observation.get('y'))} m"),
@@ -225,7 +225,7 @@ def render_simulation(floor, assets, selected_id, history):
         st.markdown(panel_head("Anchor signal", meta="dBm"), unsafe_allow_html=True)
         render_signal_levels(observation)
 
-    with left, st.container(border=True, key="hud_floor"):
+    with left, st.container(border=True, key="ui_floor"):
         head_l, head_r = st.columns([3, 2], vertical_alignment="center")
         floor_name = (floor or {}).get("floor_id") or "coordinates"
         head_l.markdown(panel_head(f"Floor · {floor_name}", meta="metres"), unsafe_allow_html=True)

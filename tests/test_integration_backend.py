@@ -117,6 +117,7 @@ def test_dashboard_shows_values_matching_api(backend_url, monkeypatch):
         monkeypatch.delenv(k, raising=False)
     monkeypatch.setenv("API_BASE_URL", backend_url)
     at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30)
+    at.query_params["mode"] = "replay"  # the Simulation Lab is the default page now
     at.run()
     assert not at.exception
     rows = at.dataframe[0].value

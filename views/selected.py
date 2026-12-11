@@ -10,7 +10,7 @@ import plotly.graph_objects as go
 from formatting import (DASH, MODEL_MODE_COLORS, badge, fmt_age, fmt_confidence, fmt_num, fmt_ts, room_label,
                         rssi_snapshot)
 
-C_DOT = "#3cf0d2"
+C_DOT = "#257de0"
 
 
 def build_rssi_snapshot_figure(asset: Dict[str, Any], height: int = 150) -> Optional[go.Figure]:
@@ -22,14 +22,14 @@ def build_rssi_snapshot_figure(asset: Dict[str, Any], height: int = 150) -> Opti
     values = [v for _, v in readings]
     fig = go.Figure(go.Scatter(
         x=values, y=anchors, mode="markers+text", text=[f"{v:.0f}" for v in values], textposition="middle right",
-        marker=dict(size=11, color=C_DOT, line=dict(color="#05080d", width=2)), name="RSSI",
+        marker=dict(size=11, color=C_DOT, line=dict(color="#ffffff", width=2)), name="RSSI",
         hovertemplate="Anchor %{y}<br>RSSI %{x:.1f} dBm<extra></extra>", cliponaxis=False))
     lo, hi = min(values), max(values)
     fig.update_layout(
         height=max(height, 40 + 26 * len(anchors)), margin=dict(l=10, r=30, t=10, b=10), showlegend=False,
         uirevision="rssi-snapshot",
         xaxis=dict(title="RSSI (dBm), stronger to the right", range=[lo - 8, hi + 8], showgrid=True,
-                   gridcolor="rgba(120,170,220,0.08)", zeroline=False),
+                   gridcolor="rgba(23,24,27,0.06)", zeroline=False),
         yaxis=dict(title=None, autorange="reversed", showgrid=False),
     )
     return fig
@@ -58,7 +58,7 @@ def render_selected(st, floor: Optional[Dict[str, Any]], items: List[Dict[str, A
     st.markdown("**Latest RSSI per anchor**")
     fig = build_rssi_snapshot_figure(asset)
     if fig is not None:
-        from views.simulation import style_chart
+        from views.replay_panel import style_chart
         st.plotly_chart(style_chart(fig), theme=None, use_container_width=True, key="rssi_snapshot",
                         config={"displaylogo": False})
     else:
