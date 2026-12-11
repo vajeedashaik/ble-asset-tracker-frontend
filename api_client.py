@@ -83,6 +83,10 @@ def validate_asset(a: Any, where: str = "asset") -> None:
         _str(a, k, where)
     if parse_ts(a["observed_at"]) is None:
         raise ValidationError(f"{where}.observed_at is not an ISO-8601 timestamp")
+    src_ts = a.get("source_timestamp")
+    if src_ts is not None:
+        if not isinstance(src_ts, str) or parse_ts(src_ts) is None:
+            raise ValidationError(f"{where}.source_timestamp must be an ISO-8601 timestamp or null")
     _num_or_null(a, "x", where)
     _num_or_null(a, "y", where)
     room = _req(a, "room_id", where)
@@ -91,7 +95,11 @@ def validate_asset(a: Any, where: str = "asset") -> None:
     conf = _num_or_null(a, "confidence", where)
     if conf is not None and not (0 <= conf <= 1):
         raise ValidationError(f"{where}.confidence must be within [0, 1]")
-    _enum(a, "confidence_kind", CONFIDENCE_KINDS, where)
+    kind = _enum(a, "confidence_kind", CONFIDENCE_KINDS, where)
+    if conf is None and kind != "unavailable":
+        raise ValidationError(f"{where}.confidence_kind must be 'unavailable' when confidence is null")
+    if conf is not None and kind == "unavailable":
+        raise ValidationError(f"{where}.confidence_kind cannot be 'unavailable' when confidence is provided")
     _enum(a, "model_mode", MODEL_MODES, where)
     seq = _req(a, "sequence", where)
     if not isinstance(seq, int) or isinstance(seq, bool):
@@ -121,6 +129,10 @@ def validate_alerts_response(d: Any) -> None:
         w = f"alerts.items[{i}]"
         for k in ("alert_id", "asset_id", "type", "observed_at", "message"):
             _str(al, k, w)
+        if parse_ts(al["observed_at"]) is None:
+            raise ValidationError(f"{w}.observed_at is not an ISO-8601 timestamp")
+        if "sequence" in al and (not isinstance(al["sequence"], int) or isinstance(al["sequence"], bool)):
+            raise ValidationError(f"{w}.sequence must be an integer")
 
 
 def validate_floor(f: Any) -> None:
@@ -295,7 +307,7 @@ class FixtureClient:
     def alerts(self, limit: int = 50):
         res = self._load("alerts.json", validate_alerts_response)
         if res.ok:
-            res = ApiResult.success({"items": res.data["items"][:limit]})
+            res = ApiResult.success({"items": res.data["items"][-limit:]})
         return res
 
     def _disabled(self):

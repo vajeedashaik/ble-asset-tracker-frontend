@@ -115,12 +115,28 @@ def test_contract_violations_become_invalid_response():
     bad = dict(ASSET, confidence=1.5)
     c, _ = client(Resp(200, {"items": [bad], "replay_status": "running"}))
     assert c.assets().error_code == "invalid_response"
+    bad = dict(ASSET, confidence=0.5, confidence_kind="unavailable")
+    c, _ = client(Resp(200, {"items": [bad], "replay_status": "running"}))
+    assert c.assets().error_code == "invalid_response"
+    bad = dict(ASSET, confidence=None, confidence_kind="calibrated_probability")
+    c, _ = client(Resp(200, {"items": [bad], "replay_status": "running"}))
+    assert c.assets().error_code == "invalid_response"
+    bad = dict(ASSET, source_timestamp="not-a-timestamp")
+    c, _ = client(Resp(200, {"items": [bad], "replay_status": "running"}))
+    assert c.assets().error_code == "invalid_response"
     bad = dict(ASSET, model_mode="real")
     c, _ = client(Resp(200, {"items": [bad], "replay_status": "running"}))
     assert c.assets().error_code == "invalid_response"
     bad = {k: v for k, v in ASSET.items() if k != "sequence"}
     c, _ = client(Resp(200, {"items": [bad], "replay_status": "running"}))
     assert "sequence" in c.assets().error_message
+    bad_alert = {"alert_id": "a-1", "asset_id": "demo-01", "type": "zone_violation",
+                 "observed_at": "not-a-ts", "message": "Entered R2", "sequence": 1}
+    c, _ = client(Resp(200, {"items": [bad_alert]}))
+    assert c.alerts().error_code == "invalid_response"
+    bad_alert_seq = dict(bad_alert, observed_at="2026-12-05T12:00:00Z", sequence=True)
+    c, _ = client(Resp(200, {"items": [bad_alert_seq]}))
+    assert c.alerts().error_code == "invalid_response"
 
 
 def test_history_url_and_limit():
@@ -132,6 +148,7 @@ def test_history_url_and_limit():
 def test_fixtures_valid_and_controls_disabled():
     f = FixtureClient()
     assert f.assets().ok and f.floor().ok and f.alerts().ok and f.history("demo-01").ok
+    assert f.alerts(1).data["items"][0]["alert_id"] == "a-2"  # latest N, matching backend
     assert f.history("missing").error_code == "not_found"
     assert f.replay_start().error_code == "fixture_mode"
     asset = next(a for a in f.assets().data["items"] if a["asset_id"] == "demo-01")

@@ -6,8 +6,9 @@ import plotly.graph_objects as go
 
 from formatting import is_number, sort_chronological
 from views.floor import build_floor_figure
+from views.simulation import style_chart
 
-_COLORS = ["#0072B2", "#D55E00", "#009E73", "#CC79A7", "#E69F00", "#56B4E9", "#000000"]
+_COLORS = ["#3cf0d2", "#5aa9ff", "#ffb547", "#a68bff", "#ff8fb1", "#e6f06e", "#dde8f5"]
 # Secondary encoding so anchor identity never relies on colour alone (CVD-safe).
 _SYMBOLS = ["circle", "square", "diamond", "triangle-up", "cross", "x", "star"]
 
@@ -44,18 +45,22 @@ def render_history(st, floor: Optional[Dict[str, Any]], asset_id: Optional[str],
         st.info(f"No history for {asset_id} yet.")
         return
     st.caption(f"Last {len(items)} record(s) for {asset_id}, oldest to newest.")
-    if floor:
-        ff = build_floor_figure(floor, [], selected_id=asset_id, path_items=items, height=420)
-        if ff.path_points:
-            st.plotly_chart(ff.fig, use_container_width=True, key="history_path", config={"displaylogo": False})
+    path_floor = floor or {"floor_id": None, "geometry_source": None}
+    ff = build_floor_figure(path_floor, [], selected_id=asset_id, path_items=items, height=420)
+    if ff.path_points:
+        st.plotly_chart(style_chart(ff.fig), theme=None, use_container_width=True, key="history_path", config={"displaylogo": False})
+        if floor:
             st.caption("The path joins successive predicted positions in replay order. It is not a measured "
                        "trajectory; mock-mode positions are illustrative only.")
         else:
-            st.info("No history records with coordinates on the displayed floor.")
-        if ff.path_other_floor:
-            st.caption(f"{ff.path_other_floor} record(s) on other floors are not drawn; lines never join different floors.")
+            st.caption("Coordinates only: floor metadata is unavailable, so no rooms, anchors or bounds are drawn. "
+                       "The path joins successive predicted positions in replay order.")
+    else:
+        st.info("No history records with coordinates on the displayed floor.")
+    if ff.path_other_floor:
+        st.caption(f"{ff.path_other_floor} record(s) on other floors are not drawn; lines never join different floors.")
     if any(it.get("rssi") for it in items):
-        st.plotly_chart(build_rssi_figure(items), use_container_width=True, key="rssi_chart",
+        st.plotly_chart(style_chart(build_rssi_figure(items)), theme=None, use_container_width=True, key="rssi_chart",
                         config={"displaylogo": False})
     else:
         st.caption("No RSSI values in this history.")

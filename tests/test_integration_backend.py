@@ -127,4 +127,43 @@ def test_dashboard_shows_values_matching_api(backend_url, monkeypatch):
     warnings = " ".join(w.value for w in at.warning)
     assert "not ML inference" in warnings and "ILLUSTRATIVE" in warnings
     assert not at.error  # every route succeeded
+    # Restricted room R2 triggered zone-violation alerts validated by ApiClient and displayed in Alerts tab
+    api_alerts = c.alerts(50).data["items"]
+    assert len(api_alerts) >= 1 and all(a["type"] == "zone_violation" for a in api_alerts)
+    assert "Entered restricted zone R2" in warnings
     c.replay_reset()
+
+
+def test_trained_mode_missing_model_integration_no_silent_mock():
+    """Start the real backend in trained mode without a bundle: verify degraded health, 503 floor/start, no mock fallback."""
+    port = _free_port()
+    env = dict(os.environ, MODEL_MODE="trained", MODEL_PATH="", DATASET_PATH="data/fixtures/replay_fixture.jsonl",
+               ASSET_ID="demo-01")
+    proc = subprocess.Popen([str(PY), "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", str(port)],
+                            cwd=BACKEND, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    url = f"http://127.0.0.1:{port}"
+    try:
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline:
+            try:
+                if requests.get(url + "/health", timeout=1).ok:
+                    break
+            except requests.RequestException:
+                time.sleep(0.2)
+        else:
+            pytest.fail("trained-mode backend did not start within 30 s")
+        c = ApiClient(url)
+        h = c.health()
+        assert h.ok and h.data == {"status": "degraded", "model_mode": "trained", "dataset_ready": True}
+        f = c.floor()
+        assert not f.ok and f.status_code == 503 and f.error_code == "floor_unavailable"
+        s = c.replay_start()
+        assert not s.ok and s.status_code == 503 and s.error_code == "model_unavailable"
+        a = c.assets()
+        assert a.ok and a.data == {"items": [], "replay_status": "idle"}
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(10)
+        except subprocess.TimeoutExpired:
+            proc.kill()

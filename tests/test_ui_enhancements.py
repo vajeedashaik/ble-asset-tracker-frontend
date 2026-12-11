@@ -10,8 +10,9 @@ from streamlit.testing.v1 import AppTest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from formatting import badge, effective_model_modes, replay_hint, rssi_snapshot  # noqa: E402
-from views.floor import COORDINATES_ONLY_NOTE, build_coordinates_figure  # noqa: E402
+from views.floor import COORDINATES_ONLY_NOTE, build_coordinates_figure, build_floor_figure  # noqa: E402
 from views.selected import build_rssi_snapshot_figure  # noqa: E402
+from views.simulation import perspective_view, style_chart  # noqa: E402
 
 APP = str(ROOT / "app.py")
 FIX = ROOT / "fixtures"
@@ -68,6 +69,22 @@ def test_coordinates_only_figure_invents_no_geometry():
     sel = [t for t in ff.fig.data if t.name == "Selected asset"][0]
     assert list(sel.x) == [120.0] and list(sel.y) == [-4.0]
     assert ff.fig.layout.yaxis.scaleanchor == "x"
+    # Axes must frame plotted assets when floor bounds are absent (not stuck at [0, 1]).
+    assert ff.fig.layout.xaxis.range[0] < 120.0 < ff.fig.layout.xaxis.range[1]
+    assert ff.fig.layout.yaxis.range[0] < -4.0 < ff.fig.layout.yaxis.range[1]
+
+
+def test_coordinates_only_path_frames_points_and_never_joins_floors():
+    p1 = dict(A("demo-01", 10.0, 20.0, floor="floor-1"), sequence=1, observed_at="2026-12-05T12:00:00Z")
+    p2 = dict(A("demo-01", 12.0, 22.0, floor="floor-1"), sequence=2, observed_at="2026-12-05T12:00:02Z")
+    p3 = dict(A("demo-01", 50.0, 60.0, floor="floor-2"), sequence=3, observed_at="2026-12-05T12:00:04Z")
+    ff = build_floor_figure({"floor_id": None, "geometry_source": None}, [p3], selected_id="demo-01",
+                            path_items=[p1, p2, p3])
+    path = [t for t in ff.fig.data if t.name == "History path (oldest to newest)"][0]
+    assert list(path.x) == [10.0, 12.0, None, 50.0]
+    assert ff.fig.layout.xaxis.range[0] < 10.0 and ff.fig.layout.xaxis.range[1] > 50.0
+    pfig = perspective_view(style_chart(ff.fig), "test-rev")
+    assert len(pfig.data) == len(ff.fig.data)
 
 
 # ----------------------------------------------------------------------------- app behaviour
@@ -139,4 +156,33 @@ def test_selected_asset_card_shows_latest_values(monkeypatch, stub):
     assert not at.exception
     metrics = {m.label: m.value for m in at.metric}
     assert metrics["X (m)"] == "2.00" and metrics["Y (m)"] == "3.00" and metrics["Room"] == "Room 1"
-    assert "No reading (null, not zero) from: A2" in texts(at)
+    t = texts(at)
+    assert "No reading (null, not zero) from: A2" in t
+    assert "No reading (null, not zero): A2" in t
+    assert "strongest reported readings" not in t
+
+
+def test_frame_inspector_clamps_stale_slider_after_history_shrink(monkeypatch, stub):
+    hist = [dict(A("demo-01", float(i), float(i), mode="mock"), sequence=i,
+                 observed_at=f"2026-12-05T12:00:0{i}Z") for i in range(1, 6)]
+    stub.set("GET", "/health", 200, {"status": "ok", "model_mode": "mock", "dataset_ready": True})
+    stub.set("GET", "/api/v1/floor", 200, load("floor.json"))
+    stub.set("GET", "/api/v1/assets", 200, {"items": [hist[-1]], "replay_status": "running"})
+    stub.set("GET", "/api/v1/alerts", 200, {"items": []})
+    stub.set("GET", "/api/v1/assets/demo-01/history", 200, {"items": hist})
+    for k in ("API_BASE_URL", "DEMO_FIXTURES", "POLL_SECONDS"):
+        monkeypatch.delenv(k, raising=False)
+    monkeypatch.setenv("API_BASE_URL", stub.url)
+    at = AppTest.from_file(APP, default_timeout=30)
+    at.run()
+    assert not at.exception
+    # Enable frame inspection at frame 5 of 5
+    at.toggle(key="inspect_frames").set_value(True).run()
+    assert not at.exception
+    assert at.session_state["frame:demo-01"] == 5
+    # History shrinks (e.g. after backend reset + restart) while inspect_frames is still active
+    stub.set("GET", "/api/v1/assets", 200, {"items": [hist[1]], "replay_status": "running"})
+    stub.set("GET", "/api/v1/assets/demo-01/history", 200, {"items": hist[:2]})
+    at.run()
+    assert not at.exception
+    assert at.session_state["frame:demo-01"] == 2

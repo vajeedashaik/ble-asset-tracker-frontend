@@ -1,10 +1,9 @@
-# Streamlit theme and local-only server defaults. No custom CSS.
 [theme]
-base = "light"
-primaryColor = "#0072B2"
-backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#F2F5F9"
-textColor = "#1F2933"
+base = "dark"
+primaryColor = "#3CF0D2"
+backgroundColor = "#05080D"
+secondaryBackgroundColor = "#0E1826"
+textColor = "#DDE8F5"
 
 [server]
 address = "127.0.0.1"

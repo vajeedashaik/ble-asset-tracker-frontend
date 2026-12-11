@@ -104,6 +104,11 @@ class Alert(BaseModel):
     message: str
     sequence: int
 
+    @field_validator("observed_at")
+    @classmethod
+    def _obs(cls, v: str) -> str:
+        return validate_utc_iso(v)
+
 
 class Bounds(BaseModel):
     xmin: float
@@ -153,8 +158,8 @@ class Floor(BaseModel):
 
 
 class Health(BaseModel):
-    status: str
-    model_mode: str
+    status: Literal["ok", "degraded"]
+    model_mode: Literal["mock", "trained"]
     dataset_ready: bool
 
 

@@ -9,9 +9,10 @@ import plotly.graph_objects as go
 from formatting import (DASH, fmt_confidence, fmt_num, fmt_ts, is_number, room_label,
                         sort_chronological, split_assets)
 
-C_ASSET, C_SELECTED, C_ANCHOR, C_OOB, C_PATH = "#009E73", "#E69F00", "#0072B2", "#B00020", "#56B4E9"
-C_ROOM_LINE, C_ROOM_FILL = "#555555", "rgba(120,120,120,0.10)"
-C_RESTRICTED_LINE, C_RESTRICTED_FILL = "#D55E00", "rgba(213,94,0,0.18)"
+# HUD palette (see views/theme.py). Shapes and dash styles still carry meaning without colour.
+C_ASSET, C_SELECTED, C_ANCHOR, C_OOB, C_PATH = "#a68bff", "#3cf0d2", "#5aa9ff", "#ff5a6e", "#3cf0d2"
+C_ROOM_LINE, C_ROOM_FILL = "rgba(60,240,210,0.55)", "rgba(60,240,210,0.035)"
+C_RESTRICTED_LINE, C_RESTRICTED_FILL = "#ffb547", "rgba(255,181,71,0.08)"
 
 
 @dataclass
@@ -100,14 +101,14 @@ def build_floor_figure(floor: Dict[str, Any], assets: List[Dict[str, Any]],
         ys_all += py
     if label_t:
         fig.add_trace(go.Scatter(x=label_x, y=label_y, mode="text", text=label_t, showlegend=False,
-                                 hoverinfo="skip", textfont=dict(size=12, color="#444444")))
+                                 hoverinfo="skip", textfont=dict(size=11, color="#4d627a")))
 
     # anchors
     if anchors:
         fig.add_trace(go.Scatter(
             x=[a["x"] for a in anchors], y=[a["y"] for a in anchors], mode="markers+text", name="Anchor",
             text=[a["anchor_id"] for a in anchors], textposition="top center",
-            marker=dict(symbol="triangle-up", size=13, color=C_ANCHOR, line=dict(color="white", width=1)),
+            marker=dict(symbol="triangle-up", size=13, color=C_ANCHOR, line=dict(color="#05080d", width=1)),
             hoverinfo="text", hovertext=[f"Anchor {a['anchor_id']}<br>X: {a['x']} m, Y: {a['y']} m" for a in anchors]))
         xs_all += [a["x"] for a in anchors]
         ys_all += [a["y"] for a in anchors]
@@ -116,13 +117,19 @@ def build_floor_figure(floor: Dict[str, Any], assets: List[Dict[str, Any]],
     path_points = path_other = 0
     if path_items:
         px, py = [], []
+        target_floor = floor.get("floor_id")
+        prev_floor = None
         for it in sort_chronological(path_items):
-            on_floor = it.get("floor_id") == floor.get("floor_id")
+            item_floor = it.get("floor_id")
+            on_floor = True if target_floor is None else (item_floor == target_floor)
             ok = on_floor and is_number(it.get("x")) and is_number(it.get("y"))
             if not on_floor:
                 path_other += 1
             if ok:
+                if target_floor is None and prev_floor is not None and item_floor != prev_floor and px and px[-1] is not None:
+                    px.append(None); py.append(None)
                 px.append(it["x"]); py.append(it["y"]); path_points += 1
+                prev_floor = item_floor
             elif px and px[-1] is not None:
                 px.append(None); py.append(None)
         if path_points:
@@ -144,9 +151,9 @@ def build_floor_figure(floor: Dict[str, Any], assets: List[Dict[str, Any]],
         else:
             groups["normal"].append(a)
     style = {
-        "normal": ("Asset", dict(symbol="circle", size=14, color=C_ASSET, line=dict(color="white", width=1))),
+        "normal": ("Asset", dict(symbol="circle", size=14, color=C_ASSET, line=dict(color="#05080d", width=1))),
         "oob": ("Asset (out of bounds)", dict(symbol="x", size=15, color=C_OOB, line=dict(color=C_OOB, width=3))),
-        "selected": ("Selected asset", dict(symbol="diamond", size=19, color=C_SELECTED, line=dict(color="black", width=2))),
+        "selected": ("Selected asset", dict(symbol="diamond", size=19, color=C_SELECTED, line=dict(color="#05080d", width=2))),
     }
     for key in ("normal", "oob", "selected"):
         items = groups[key]
@@ -157,7 +164,7 @@ def build_floor_figure(floor: Dict[str, Any], assets: List[Dict[str, Any]],
             x=[a["x"] for a in items], y=[a["y"] for a in items], mode="markers+text", name=name,
             text=[a["asset_id"] for a in items], textposition="bottom center", marker=marker,
             hoverinfo="text", hovertext=[_hover(a, floor, a["asset_id"] in oob_ids) for a in items]))
-    for a in split.out_of_bounds:  # true position kept; axes expand to include it (never clipped)
+    for a in split.plotted:  # include all plotted assets (frames coordinates-only mode and expands for out-of-bounds)
         xs_all.append(a["x"]); ys_all.append(a["y"])
 
     fig.update_layout(
