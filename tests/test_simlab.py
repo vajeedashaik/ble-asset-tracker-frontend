@@ -60,9 +60,9 @@ def _app(monkeypatch, mode=None, **env):
     return at
 
 
-def test_simulation_lab_is_default_and_does_not_need_the_backend(monkeypatch):
+def test_simulation_lab_does_not_need_the_backend(monkeypatch):
     # An unreachable backend must not matter: the lab never calls it.
-    at = _app(monkeypatch, API_BASE_URL="http://127.0.0.1:1")
+    at = _app(monkeypatch, mode="sim", API_BASE_URL="http://127.0.0.1:1")
     assert not at.exception
     assert at.radio(key="mode_switch").value == "Simulation Lab"
     text = all_text(at)
@@ -76,16 +76,17 @@ def test_simulation_mode_ignores_invalid_replay_config(monkeypatch):
     assert not any("Configuration error" in e.value for e in at.error)
 
 
-def test_live_ble_mode_is_not_presented_as_operational(monkeypatch):
-    at = _app(monkeypatch, mode="live", API_BASE_URL="http://127.0.0.1:1")
+def test_live_default_waits_for_physical_observations(monkeypatch):
+    at = _app(monkeypatch, API_BASE_URL="http://127.0.0.1:1")
     assert not at.exception
     text = all_text(at)
-    assert "NOT OPERATIONAL" in text and "No device communication is implemented" in text
+    assert at.radio(key="mode_switch").value == "Live tracking"
+    assert "Windows receivers" in text and "MOCK DATA" not in text
     assert "connection_error" not in text
 
 
 def test_mode_switch_moves_between_simulation_and_replay(monkeypatch):
-    at = _app(monkeypatch, DEMO_FIXTURES="true")
+    at = _app(monkeypatch, mode="sim", DEMO_FIXTURES="true")
     assert at.radio(key="mode_switch").value == "Simulation Lab"
     at.radio(key="mode_switch").set_value("Dataset Replay").run()
     assert not at.exception

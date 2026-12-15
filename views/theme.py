@@ -171,10 +171,7 @@ h1, h2, h3 {{ font-family: var(--ui-sans); letter-spacing: -.01em; }}
 .ui-readout dd {{ color: {P['ink']}; margin: 0; font-variant-numeric: tabular-nums; }}
 .ui-target {{ font-family: var(--ui-mono); font-size: 1.3rem; color: {P['orange']}; font-weight: 600; }}
 
-/* live-mode placeholder */
-.ui-future {{ background: {P['surface']}; border: 1px solid {P['line']}; border-radius: 16px; padding: 1.4rem 1.5rem; max-width: 760px; }}
-.ui-future h3 {{ margin: .1rem 0 .4rem; font-size: 1.2rem; }}
-.ui-future p, .ui-future li {{ color: {P['ink_2']}; font-size: .92rem; line-height: 1.55; }}
+.ui-live {{ background: {P['surface']}; border: 1px solid {P['line']}; border-radius: 16px; padding: 1.4rem; max-width: 760px; }}
 
 /* native widgets */
 [data-testid="stAlert"], [data-testid="stAlertContainer"] {{ border-radius: 12px; }}
@@ -235,10 +232,7 @@ def readout(rows: List[Tuple[str, str]]) -> str:
     return f'<dl class="ui-readout">{body}</dl>'
 
 
-def live_ble_placeholder() -> str:
-    return ('<div class="ui-future"><span class="ui-pill ui-pill--neutral">FUTURE EXTENSION · NOT OPERATIONAL</span>'
-            '<h3>Live BLE mode</h3>'
-            '<p>Reserved for physical Bluetooth integration with real smartphones, laptops, ESP32 anchors and IoT gateways. '
-            'No device communication is implemented or verified in this build, so this mode shows no data.</p>'
-            '<ul><li><b>Dataset Replay</b> replays the recorded public BLE dataset through the real-data model.</li>'
-            '<li><b>Simulation Lab</b> runs virtual devices with synthetic RSSI and simulation-trained models.</li></ul></div>')
+def live_intro() -> str:
+    return ('<div class="ui-live"><h3>Track an asset across two zones</h3>'
+            '<p>Create or join a session in the tracker. The dashboard waits for measurements from '
+            'your Windows receivers. Viewers need no Bluetooth permission.</p></div>')

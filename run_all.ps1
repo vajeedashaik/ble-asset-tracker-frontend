@@ -20,4 +20,5 @@ Start-Process powershell -ArgumentList "-NoExit", "-Command", $backendCmd
 Start-Sleep -Seconds 3
 Start-Process powershell -ArgumentList "-NoExit", "-Command", $frontendCmd
 Write-Host "Backend:   http://127.0.0.1:8000/docs"
-Write-Host "Dashboard: http://127.0.0.1:8501"
+Write-Host "Live tracker: http://127.0.0.1:8000/live"
+Write-Host "Replay and Simulation Lab: http://127.0.0.1:8501"

@@ -4,7 +4,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from views.theme import brand_bar, command_bar, live_ble_placeholder, panel_head, pill, tile, tile_row  # noqa: E402
+from views.theme import brand_bar, command_bar, live_intro, panel_head, pill, tile, tile_row  # noqa: E402
 
 
 def test_pill_escapes_and_maps_tone():
@@ -51,6 +51,5 @@ def test_brand_bar_escapes_subtitle():
     assert "BLE Asset Tracker" in html and "&lt;i&gt;x&lt;/i&gt;" in html
 
 
-def test_live_ble_placeholder_is_not_presented_as_operational():
-    html = live_ble_placeholder()
-    assert "NOT OPERATIONAL" in html and "No device communication is implemented" in html
+def test_live_intro_separates_the_receiver_from_the_viewer():
+    assert "Windows receivers" in live_intro() and "no Bluetooth permission" in live_intro()

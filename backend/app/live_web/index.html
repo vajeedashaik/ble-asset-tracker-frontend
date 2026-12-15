@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>BLE Asset Tracker</title>
+<link rel="stylesheet" href="/live/static/style.css">
+<script defer src="/live/static/vendor/qrcode.js"></script>
+<script defer src="/live/static/vendor/jsQR.js"></script>
+<script type="module" src="/live/static/app.js"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+  <span class="brand"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
+    <rect width="34" height="34" rx="10" fill="#14202b"/><circle cx="17" cy="17" r="11" fill="none" stroke="#8194ab"/>
+    <circle cx="17" cy="17" r="7" fill="none" stroke="white"/><circle cx="17" cy="17" r="3" fill="#73afff"/>
+  </svg>BLE Asset Tracker</span>
+  <nav><button data-page="track" aria-current="page">Track</button><button data-page="devices">Devices</button></nav>
+  <button id="setup" data-page="setup">Setup</button>
+  <details id="menu"><summary aria-label="More options">•••</summary>
+    <div class="popover">
+      <a id="replay">Recorded replay</a><a id="simulation">Simulation Lab</a>
+      <small id="experiments"></small>
+      <button id="about">About</button>
+    </div>
+  </details>
+</div></header>
+<main class="wrap">
+  <p id="error" role="alert" hidden></p>
+  <p id="offline" role="status" hidden></p>
+  <p id="loading">Checking session…</p>
+  <section id="welcome" class="card center" hidden>
+    <svg class="intro" viewBox="0 0 380 140" fill="none" stroke-width="2" aria-hidden="true">
+      <rect x="2" y="20" width="175" height="100" rx="8" fill="#f4f7fc" stroke="#c1cddb" stroke-dasharray="6 5"/>
+      <rect x="203" y="20" width="175" height="100" rx="8" fill="#f4f7fc" stroke="#c1cddb" stroke-dasharray="6 5"/>
+      <g stroke="#627790" stroke-linejoin="round"><path d="M49 83V55h40v28m-46 0h52l-4 5H47zM291 83V55h40v28m-46 0h52l-4 5h-44z"/></g>
+      <circle cx="190" cy="70" r="56" stroke="#dbe7fc" fill="#fff"/><circle cx="190" cy="70" r="44" stroke="#9ebcf1" stroke-dasharray="3 5"/>
+      <rect x="172" y="39" width="36" height="62" rx="7" fill="#2056c7" stroke="#2056c7"/>
+      <path d="M185 94h10M183 64l14 12-7 6V58l7 6-14 12" stroke="white" stroke-linecap="round"/>
+    </svg>
+    <h1>Track an asset across two zones</h1>
+    <p>Start a session for your Android beacon and two Windows receivers, or join with a code from the host.</p>
+    <div class="actions"><button class="primary" data-page="create">Set up live tracking</button><button data-page="join">Join session</button></div>
+  </section>
+  <section id="create" class="card narrow" hidden>
+    <span class="eyebrow">New session · 90 minutes</span><h1>Set up your stations</h1>
+    <form id="newSession">
+      <label>Asset alias<input required maxlength="32" name="alias" value="Lab phone"></label>
+      <label>Station A<input required maxlength="32" name="labA" value="Lab A"></label>
+      <label>Station B<input required maxlength="32" name="labB" value="Lab B"></label>
+      <label>Restricted zone<select name="restricted"><option value="">None</option><option value="lab-a">Station A</option><option value="lab-b">Station B</option></select></label>
+      <button class="primary">Create tracked asset</button>
+    </form>
+  </section>
+  <section id="join" class="card narrow" hidden>
+    <h1>Join session</h1><p>Ask the host for a one-time code. Viewers need no Bluetooth or camera access.</p>
+    <form id="request">
+      <label>Role<select name="role"><option value="viewer">Viewer</option><option value="checkpoint:lab-a">Camera station A</option><option value="checkpoint:lab-b">Camera station B</option><option value="tag">Visual tag</option></select></label>
+      <label>Join code<input required name="code" autocomplete="off" autocapitalize="characters" maxlength="8" minlength="8"></label>
+      <button class="primary">Request access</button>
+    </form><p>BLE operators redeem a receiver code in the Windows launcher.</p>
+  </section>
+  <section id="pending" class="card narrow" hidden><h1>Waiting for host approval</h1>
+    <p>Match this request on the host screen within two minutes.</p><b id="requestId"></b><p><button data-leave>Cancel request</button></p>
+  </section>
+  <section id="session" hidden>
+    <div class="row toolbar">
+      <div class="actions"><strong id="alias"></strong><select id="assets" aria-label="Selected asset" hidden></select><span id="source"></span></div>
+      <button id="present">Present</button>
+    </div>
+    <div id="track">
+      <h1 id="headline" aria-live="polite"></h1><p id="seen"></p>
+      <div class="grid">
+        <article class="card plan">
+          <div class="row"><h2 id="zoneTitle">Zones</h2><small>Not to scale</small></div>
+          <div id="rooms"></div>
+          <div class="row foot"><span id="support"></span><span id="margin"></span></div>
+        </article>
+        <article class="card evidence">
+          <div class="row"><h2 id="evidenceTitle"></h2><small id="scale"></small></div>
+          <div id="readings"></div><small id="chartNote"></small>
+        </article>
+      </div>
+      <article class="card log">
+        <div class="row"><h2>Recent activity</h2><button id="history">Full history</button></div>
+        <div id="events"></div>
+      </article>
+      <details class="card"><summary>Decision details</summary><p id="reason"></p><p id="diagnosis"></p></details>
+    </div>
+    <div id="devices" hidden>
+      <h1>Devices</h1>
+      <div class="grid">
+        <article class="card"><h2>Tracked assets</h2><input id="search" type="search" aria-label="Search assets" placeholder="Search assets"><div id="deviceList"></div></article>
+        <article class="card"><h2>Stations</h2><div id="stationList"></div><p id="role"></p></article>
+      </div>
+      <article id="management" class="card" hidden>
+        <h2>Session controls</h2><p>Adding an asset or changing station placement stops all sensors and clears calibration. Issue new codes afterwards.</p>
+        <form id="add"><label>New asset alias<input required name="alias" maxlength="32"></label><button>Add asset</button></form>
+        <div class="actions"><button id="reset">Reset placement</button><button id="export">Export aggregate counts</button></div>
+      </article>
+    </div>
+    <div id="settings" hidden>
+      <div id="host" hidden>
+        <div class="actions steps">
+          <button data-step="guide">1 · Source</button><button data-step="invite">2 · Invite</button><button data-step="check">3 · Check</button>
+        </div>
+        <article class="card" id="guide">
+          <div id="bleGuide">
+            <h2>Advertise on Android</h2>
+            <p>Service UUID for this asset · public beacon identifier</p>
+            <div class="actions"><code id="uuid"></code><button id="copyUuid">Copy UUID</button></div>
+            <ol>
+              <li>Enable Bluetooth. Open <a href="https://play.google.com/store/apps/details?id=no.nordicsemi.android.mcp" target="_blank" rel="noreferrer">nRF Connect for Mobile</a>, grant Nearby devices and check for Advertiser. If absent, check permissions and handset advertising support.</li>
+              <li>Add an advertising set. Under <b>Advertising data → Service UUID</b>, enter only the 128-bit UUID above. Omit GATT services, service data, names, manufacturer bytes and scan-response fields.</li>
+              <li>Prefer legacy non-connectable advertising, balanced rate (250–500 ms if offered) and fixed power. Remove optional fields if too large. Start, keep the screen awake and the app foregrounded.</li>
+              <li>Verify repeated measurements on both laptops, stop the advertising set until both traces expire, then restart. App labels may vary. No pairing required.</li>
+            </ol>
+          </div>
+          <div id="cameraGuide" hidden><h2>Camera checkpoints</h2><p>Stop Android advertising. Invite two separate camera stations and one visual tag. Use a different device for each. Sightings require line of sight. Location between checkpoints is unknown.</p></div>
+          <div class="actions"><button class="primary" data-step="invite">Invite devices</button><button id="switch"></button></div>
+        </article>
+        <article class="card" id="invite" hidden>
+          <h2>Join session</h2><p id="site"></p>
+          <form id="issue">
+            <label>One-time access for<select name="role"></select></label>
+            <button class="primary">Generate code</button>
+          </form>
+          <div id="ticket" hidden>
+            <h3 id="ticketRole"></h3><b id="code"></b><p id="expiry"></p>
+            <canvas id="joinQR" aria-label="Join session QR"></canvas>
+            <div class="actions"><button id="copyLink">Copy URL</button><button id="copyCode">Copy code</button></div>
+          </div>
+          <p id="joinHelp"></p>
+          <details id="launcher"><summary>Windows receiver commands</summary>
+            <p>In PowerShell at the integrated project root, install once on both laptops with <code>./receiver/bootstrap.ps1</code>. Use separate physical laptops.</p>
+            <p>Station A</p><code>./receiver/.venv/Scripts/python.exe receiver/receiver.py --station lab-a</code>
+            <p>Station B</p><code>./receiver/.venv/Scripts/python.exe receiver/receiver.py --station lab-b</code>
+            <p>Enter the shared origin and your station code. Match the request ID here. Ctrl+C stops the receiver.</p>
+          </details>
+        </article>
+        <article class="card" id="check" hidden>
+          <h2 id="checkTitle"></h2><p id="cadence"></p>
+          <div id="calibration"><p id="instruction"></p><button class="primary" id="collect"></button><p id="progress"></p></div>
+          <button data-page="track">View tracker</button>
+        </article>
+        <article class="card"><h2>Access requests &amp; members</h2><div id="members"></div></article>
+      </div>
+      <article class="card"><h2>Preflight</h2><p id="preflight"></p><p>Both laptops and the iPhone need the same trusted HTTPS origin. Verify the site on each device. Loopback works on this computer only. A browser viewer never measures Bluetooth.</p></article>
+    </div>
+    <article class="card" id="camera" hidden>
+      <h2>Camera station</h2>
+      <p>Keep this page visible. Face the phone squarely toward the lens, tilt slightly to avoid glare and keep the white border in frame. Video stays on this device.</p>
+      <video muted playsinline hidden></video><p id="cameraState" role="status">Camera off</p>
+      <div class="actions"><button id="startCamera" class="primary">Start camera</button><button id="stopCamera" hidden>Stop observing</button><button id="wake" hidden>Keep awake</button></div>
+    </article>
+    <article class="card" id="tagControl" hidden><h2>Tracked asset</h2><p>Stop advertising first. A visual tag can be copied and does not prove possession.</p><button id="showTag">Show visual tag</button></article>
+    <div class="row bottom"><small id="presence"></small><button data-leave id="leave"></button></div>
+  </section>
+  <aside id="tagScreen" hidden><strong id="tagAlias"></strong><canvas id="tagQR" aria-label="Tracked asset visual tag"></canvas><button id="exitTag">Exit visual tag</button></aside>
+  <dialog id="info"><h2>BLE Asset Tracker</h2><p>6G-Ready Smart Asset Tracker is a hackathon project. The title describes future integration plans. This demo uses Windows BLE measurements or explicit camera checkpoints. No 6G or precise coordinates.</p><form method="dialog"><button>Close</button></form></dialog>
+</main>
+</body>
+</html>

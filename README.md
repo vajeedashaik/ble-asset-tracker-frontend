@@ -1,15 +1,57 @@
 # 6G-Ready Smart Asset Tracker: dashboard + backend (PoC)
 
-Streamlit + Plotly dashboard (repository root), FastAPI replay backend (`backend/`) and an interactive **Simulation Lab** for the BLE RSSI indoor-localization PoC. Replay mode **replays recorded RSSI**; Simulation Lab runs **virtual devices with synthetic RSSI**. Neither is live hardware or 6G connectivity, and no real-world accuracy, latency or confidence claims are made. Mock-model output is always labelled as mock. Project context: [docs/PROJECT_CONTEXT.md](docs/PROJECT_CONTEXT.md). Latest integration results: [INTEGRATION_REPORT.md](INTEGRATION_REPORT.md).
+The FastAPI site opens **Track** by default. Two foreground Windows receivers listen for the Android beacon. Streamlit still hosts recorded replay and Simulation Lab. “6G-ready” describes architectural intent only. See [DEMO.md](DEMO.md) for the operator checklist and [LIVE_TRACKING_TESTS.md](LIVE_TRACKING_TESTS.md) for measured results, limitations and the adapter contract.
+
+## Local live rehearsal
+
+Run from the integrated checkout containing `backend`, `receiver`, `simlab` and `run_all.ps1`. From the outer workspace first run `Set-Location .\ble-asset-tracker-frontend`. Use Windows PowerShell and Python 3.12 (tested with 3.12.4). Skip environment creation for an existing installation.
+
+```powershell
+py -3.12 -m venv backend\.venv
+.\backend\.venv\Scripts\python.exe -m pip install --no-cache-dir -r backend\requirements.txt
+Set-Location backend
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1 --no-access-log
+```
+
+Open [Track](http://127.0.0.1:8000/live) on that PC. In another terminal, `Invoke-RestMethod http://127.0.0.1:8000/api/v1/live/preflight` must return schema version 1. The same startup was exercised on isolated ports 8017 and 8018. No frontend build or dataset is needed for live observations. Use a single worker. Restart erases every 90-minute session, grant and observation.
+
+On **both** Windows laptops, from the integrated root, run `.\receiver\bootstrap.ps1` once. If local script execution is restricted, run `py -3.12 -m venv receiver\.venv` followed by `.\receiver\.venv\Scripts\python.exe -m pip install --no-cache-dir -r receiver\requirements.txt`. The receiver uses pinned Bleak 3.1.0 and HTTPX 0.28.1 in its own environment. Choose one command per laptop.
+
+```powershell
+# Offline radio check. Enter the host's service UUID. Ctrl+C before starting a station.
+.\receiver\.venv\Scripts\python.exe receiver\receiver.py --diagnostic
+# Laptop A
+.\receiver\.venv\Scripts\python.exe receiver\receiver.py --station lab-a
+# Laptop B
+.\receiver\.venv\Scripts\python.exe receiver\receiver.py --station lab-b
+```
+
+Enter the same site origin and separate receiver codes when prompted. Approve each matching request under **Setup → Invite**. Browser logins are separate. The iPhone joins as Viewer, Android advertises in nRF Connect, and the host uses **Check** to collect five 15-second calibration stages. If supported, camera checkpoints require an explicit change of source and fresh codes. Stop the advertiser, press Ctrl+C on both receivers, stop any camera and choose **End session**. Close the server with Ctrl+C.
+
+### Private HTTPS for the four-device walk
+
+Use an existing approved HTTPS origin proxying `/live`, `/live/static/` and `/api/v1/live/` to the same instance, preserving Host and the HTTPS scheme. Alternatively use an approved private network IP, a DNS name resolving to it on all devices, and a matching already-trusted certificate chain and PEM key outside the repository. From `backend`, replace the loopback server with the following [Uvicorn TLS configuration](https://www.uvicorn.org/settings/#https). It requires venue configuration and was not exercised here.
+
+```powershell
+$siteName = Read-Host 'Approved DNS name from the certificate'
+$lan = Read-Host 'Approved private IPv4 address of laptop A'
+$chain = Read-Host 'Absolute path of full-chain PEM'
+$key = Read-Host 'Absolute path of private key PEM'
+$site = "https://${siteName}:8443"
+Write-Host "$site/live"
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host $lan --port 8443 --workers 1 --ssl-certfile $chain --ssl-keyfile $key --no-access-log
+```
+
+Use only an isolated trusted LAN for direct binding because it also serves the existing replay API. In another terminal on **each** laptop run `$site = Read-Host 'Shared HTTPS origin including port'` then `Invoke-RestMethod "$site/api/v1/live/preflight"`. Open the printed site on Safari. Resolve Wi-Fi isolation, clock skew or certificate errors with the venue operator, or use an approved private hotspot with working DNS and trust. Keep loopback for single-PC checks if these are unavailable. Never bypass warnings or publish a tunnel. For remote navigation set `LIVE_SITE_URL` on Streamlit to the browser-facing Track URL and `EXPERIMENTS_URL` on FastAPI to the approved Streamlit base. Browser API calls always use the current origin.
 
 ## Modes
-The dashboard has three clearly separated modes (switch at the top right, or open `?mode=sim|replay|live`):
+The tracker’s secondary menu links to Streamlit. Existing Streamlit links `?mode=sim|replay|live` still work.
 
 | Mode | Data | Model | Status |
 |---|---|---|---|
-| **Simulation Lab** (default) | Virtual phones/laptops, synthetic RSSI from a log-distance path-loss model | Traditional methods + KNN / Random Forest trained on a *synthetic* survey of the simulated floor | Working, always labelled SIMULATION |
+| **Simulation Lab** | Virtual phones/laptops, synthetic RSSI from a log-distance path-loss model | Traditional methods + KNN / Random Forest trained on a *synthetic* survey of the simulated floor | Working, always labelled SIMULATION |
 | **Dataset Replay** | Recorded public BLE dataset, replayed by the backend | Mock or real-data model (backend) | Working, unchanged behaviour |
-| **Live BLE** | none | none | Future extension, **not operational** |
+| **Live tracking** (default) | Matching Windows BLE observations or explicitly selected camera sightings | Calibrated two-zone comparison or checkpoint rules | Software tested. Physical walk pending. X/Y disabled. |
 
 ### Simulation Lab
 An interactive BLE indoor-localisation simulation that shows how the system could run on smartphones and laptops instead of dedicated tags, ESP32 anchors and gateways. Pipeline: virtual BLE asset → virtual anchors → synthetic RSSI → gateway → localisation engine → estimate → dashboard. The estimate is computed only from the gateway's RSSI observations, never from the true position.
@@ -24,19 +66,14 @@ An interactive BLE indoor-localisation simulation that shows how the system coul
 
 Implementation: a Streamlit custom component in `simlab/` (plain HTML/CSS/JS, no new framework, no npm build). The simulation runs entirely in the browser, so its state is isolated from replay state and no backend endpoint was added or changed. Details, design decisions, test mapping and limitations: [docs/SIMULATION_LAB.md](docs/SIMULATION_LAB.md).
 
-## Setup (Windows PowerShell; Python 3.11 target, last verified on 3.12.4)
+## Additional Streamlit setup (Windows PowerShell, Python 3.12.4)
 ```powershell
 # dashboard (repository root)
-py -3.11 -m venv .venv
+py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 Copy-Item .env.example .env
 
-# backend
-cd backend
-py -3.11 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-Copy-Item .env.example .env
-cd ..
+# Use the backend environment from the live setup above.
 ```
 
 ## Run both (backend :8000, dashboard :8501)
@@ -83,13 +120,13 @@ cd backend; .\.venv\Scripts\python.exe -m pytest -q
 `tests/test_integration_backend.py` starts the real backend with uvicorn (using `backend/.venv`) on a free port. It is skipped if that venv does not exist.
 
 ## Contract notes
-- Endpoint strings exist only in `api_client.py`. Responses are validated against contract v1 (enums, `[0,1]` confidence, no NaN, metres).
+- Replay endpoint strings live in `api_client.py`. Responses are validated against contract v1 (enums, `[0,1]` confidence, no NaN, metres).
 - If a GET finds the backend unreachable, the other GETs in the same refresh fail fast (1.5 s window), so the error appears within a few seconds. POSTs are never short-circuited, and GETs are retried at most once.
 - `restricted: true` on a room is an **optional frontend extension** (not in contract v1) used only for the restricted-room legend. The backend does not send it yet.
 
 ## Known limitations
 - Simulation Lab results are simulation results: the fingerprint models are trained and evaluated on data from the same path-loss model, so their errors are optimistic compared with real buildings. See [docs/SIMULATION_LAB.md](docs/SIMULATION_LAB.md#limitations).
-- Only mock mode has been exercised. The trained-model integration (B15/I19) is BLOCKED until the ML lead supplies a bundle.
-- In-memory backend state is lost on restart. There is one demo asset.
+- Trained replay requires the local bundle and dependencies. The backend bundle tests passed in this checkout. Live decisions use independent local measurements and calibration.
+- In-memory backend state is lost on restart. Replay uses one demo asset. Live sessions support up to six enrolled assets.
 - The RSSI history chart repeats colours after 7 anchors (marker symbols still differ).
 - Evidence is in `evidence/`; test status is in `TEST_REPORT.md`, `INTEGRATION_REPORT.md` and `backend/TEST_REPORT.md`.

@@ -3,6 +3,7 @@
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -14,6 +15,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .alerts import AlertEngine
+from .live import install as install_live
 from .config import BACKEND_DIR, Settings
 from .dataset import DatasetSchemaError, ReplayRecord, read_replay_jsonl
 from .errors import ApiError
@@ -66,9 +68,13 @@ def create_app(settings: Settings | None = None,
                               interval_seconds=cfg.replay_interval_seconds)
         app.state.settings, app.state.floor, app.state.floor_error = cfg, floor, floor_error
         app.state.engine, app.state.store, app.state.adapter = engine, store, adapter
+        cleanup = asyncio.create_task(app.state.live.cleanup())
         try:
             yield
         finally:
+            cleanup.cancel()
+            await asyncio.gather(cleanup, return_exceptions=True)
+            app.state.live.sessions.clear()
             await engine.shutdown()
             log.info("shutdown complete")
 
@@ -138,6 +144,7 @@ def create_app(settings: Settings | None = None,
     async def replay_reset(request: Request):
         return ReplayResponse(replay_status=await request.app.state.engine.reset())
 
+    install_live(app)
     return app
 
 

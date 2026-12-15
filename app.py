@@ -1,10 +1,10 @@
 """BLE asset tracker dashboard. Run from this directory: python -m streamlit run app.py
 
-Three clearly separated modes: Simulation Lab (default, synthetic, client-side), Dataset Replay (backend replay of
-the public BLE dataset) and Live BLE (future extension, not operational). Select with ?mode=sim|replay|live.
+Live tracking opens as a top-level FastAPI page. Simulation Lab and Dataset Replay stay here.
 """
 from __future__ import annotations
 
+import os
 import sys
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -26,17 +26,17 @@ from views.selected import render_selected  # noqa: E402
 
 from simlab import render_sim_lab  # noqa: E402
 from views.replay_panel import render_replay_panel  # noqa: E402
-from views.theme import (COLOR_TONES, brand_bar, command_bar, inject_css, live_ble_placeholder, pill,  # noqa: E402
+from views.theme import (COLOR_TONES, brand_bar, command_bar, inject_css, live_intro, pill,  # noqa: E402
                          side_label, tile, tile_row)
 
 st.set_page_config(page_title="BLE Asset Tracker", page_icon="📡", layout="wide", initial_sidebar_state="auto")
 
-MODES = {"sim": "Simulation Lab", "replay": "Dataset Replay", "live": "Live BLE (future)"}
+MODES = {"live": "Live tracking", "sim": "Simulation Lab", "replay": "Dataset Replay"}
 MODE_KEYS = {label: key for key, label in MODES.items()}
 MODE_SUBTITLES = {
     "sim": "Interactive simulation · virtual devices, synthetic RSSI",
     "replay": "Dataset replay · recorded public BLE dataset",
-    "live": "Live BLE · future extension, not operational",
+    "live": "Live tracking · physical observations",
 }
 
 # Replay states in which the backend treats Start as a no-op (completed/error need an explicit reset).
@@ -262,8 +262,8 @@ def dashboard(client, cfg) -> None:
 def current_mode() -> str:
     if "mode_switch" not in st.session_state:
         requested = st.query_params.get("mode")
-        st.session_state["mode_switch"] = MODES.get(requested, MODES["sim"])
-    return MODE_KEYS.get(st.session_state.get("mode_switch"), "sim")
+        st.session_state["mode_switch"] = MODES.get(requested, MODES["live"])
+    return MODE_KEYS.get(st.session_state.get("mode_switch"), "live")
 
 
 def header() -> str:
@@ -311,7 +311,10 @@ def main() -> None:
     elif mode == "replay":
         replay_mode()
     else:
-        st.markdown(live_ble_placeholder(), unsafe_allow_html=True)
+        from dotenv import load_dotenv
+        load_dotenv(Path(__file__).with_name(".env"))
+        st.markdown(live_intro(), unsafe_allow_html=True)
+        st.link_button("Open live tracking", os.getenv("LIVE_SITE_URL", "http://127.0.0.1:8000/live"), type="primary")
 
 
 main()
