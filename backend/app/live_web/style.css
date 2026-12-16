@@ -2,7 +2,7 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;background:var(--canvas);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.wrap{width:min(1184px,94%);margin:auto}
+.wrap{width:min(1056px,94%);margin:auto}
 main{padding:clamp(18px,3vw,36px) 0 max(40px,env(safe-area-inset-bottom))}
 header{background:white;border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
 .bar,.brand,nav,.row,.actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
@@ -34,12 +34,8 @@ h1{font-size:clamp(26px,3vw,38px);font-weight:650}
 h2{font-size:19px}h3{font-size:16px}
 .card,dialog{padding:clamp(18px,2vw,28px);background:white;border:1px solid var(--line);border-radius:16px;margin:0 auto 18px;min-width:0}
 dialog{margin:auto;width:min(480px,94%)}
-.narrow,.center{margin:clamp(12px,6vh,80px) auto 0;max-width:500px;padding:clamp(24px,4vw,48px)}
-.center{max-width:730px;text-align:center}
-.center .actions{justify-content:center}
-.center p{max-width:470px;margin:16px auto 28px}
-.intro{max-width:100%;width:360px;margin:0 auto 28px}
-.narrow h1,.center h1{font-size:clamp(26px,3vw,32px)}
+.narrow{margin:clamp(12px,6vh,80px) auto 0;max-width:500px;padding:clamp(24px,4vw,48px)}
+.narrow h1{font-size:clamp(26px,3vw,32px)}
 input,select,label{display:block}
 input,select{margin:5px 0 14px;width:100%;color:var(--ink)}
 label{color:var(--muted);font-size:15px}
@@ -48,8 +44,6 @@ input,select{font-size:16px}
 li{padding:5px 0}
 ol{padding-left:22px}
 #error,#offline{background:#fff4dd;color:#783f00;border:1px solid #ecd6a4;padding:12px 16px;border-radius:12px}
-.toolbar{margin-bottom:10px}
-.toolbar strong{font-size:21px;letter-spacing:-.5px}
 #assets{margin:0;width:auto}
 #source{display:flex;align-items:center;gap:7px;font-size:15px}
 #source::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
@@ -58,7 +52,7 @@ ol{padding-left:22px}
 #seen{margin:6px 0 24px}
 .grid{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(320px,1fr);gap:20px;margin-bottom:20px}
 .grid article{margin:0}
-.plan,.evidence{display:flex;flex-direction:column}
+.plan{display:flex;flex-direction:column}
 #rooms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));flex:1;gap:14px;margin:20px 0;background:var(--canvas);padding:18px;border-radius:12px}
 .room{border:2px solid #687887;position:relative;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;min-height:190px;padding:20px 8px;gap:6px;background:white}
 .room:after{position:absolute;bottom:-2px;content:"";width:22%;height:2px;background:var(--canvas)}
@@ -70,15 +64,11 @@ ol{padding-left:22px}
 .room .warn{min-height:1.5em}
 .room .warn:empty{visibility:hidden}
 .foot{gap:6px}
-#readings{flex:1}
 #rooms:has(.room.current) .room.current .warn{color:#673b00}
 .station{margin:16px 0}
-.station+.station{border-top:1px solid var(--line);padding-top:14px}
 .station .row{gap:4px}
 .station b{font-size:18px}.station small{display:block;margin:2px 0 6px}
-.station svg{width:100%;height:52px;display:block;background:#f8fafc;border-radius:6px}
 #chartNote{font-size:13px}
-.log{padding-block:14px}
 .entry{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
 .entry time{color:var(--muted);font-size:14px}
 .entry span{flex:1}.entry button{padding-inline:10px}
@@ -89,7 +79,8 @@ details.card summary{border:0}
 .steps button{flex:1;padding-inline:6px}
 #guide .actions,#management .actions,#camera .actions{margin-top:20px}
 code,#requestId{padding:10px;background:#f0f4fa;border-radius:8px;font-size:16px}
-#launcher code{display:block;margin-block:12px}
+#launcher code,#receiverCommand{display:block;margin-block:12px}
+#receiverCommand{background:white;font-size:14px}
 .eyebrow{display:block;margin-bottom:10px;color:var(--blue);font-size:14px;font-weight:600}
 #ticket{margin-top:16px;padding:18px;background:var(--canvas);border-radius:12px}
 #code{font-size:26px;letter-spacing:3px}
@@ -116,15 +107,121 @@ body.present .room{min-height:30vh}
   #setup,#menu summary,#present{padding-inline:10px}
   .toolbar{flex-wrap:nowrap;align-items:start}
   .toolbar .actions{gap:4px;min-width:0;flex-direction:column;align-items:start}
-  .center .actions>button{width:100%}
   .room{min-height:134px;padding:10px 4px}.room svg{width:28px;height:28px}
-  .station svg{height:38px}
   .station{margin:12px 0}
   #rooms{padding:8px}
   .foot,#scale,.room small{font-size:13px}
   .entry{gap:7px;flex-wrap:wrap;font-size:14px}
   .entry span{min-width:90px}
   #seen{margin-bottom:16px}
-  .intro{margin-bottom:16px}
 }
 @media(forced-colors:active){[aria-current=page],.room.current{outline:3px solid Highlight}}
+
+/* The monitor shares one signal scale and keeps the tools below the live view. */
+main:has(#track:not([hidden])) {max-width:1056px}
+.reuse {margin-bottom:18px}
+.reuse summary,#proximitySetup summary {padding-inline:0;background:transparent;border:0;color:var(--blue)}
+#proximitySetup {margin:0 0 16px;border-top:1px solid var(--line);padding-top:6px}
+#proximitySetup label {margin-top:14px}
+.toolbar {margin-bottom:18px}
+.toolbar strong {font-size:23px;letter-spacing:-.035em}
+.toolbar:has(#assets:not([hidden])) #alias {display:none}
+body.present .toolbar #alias {display:block}
+#source {font-size:13px;font-weight:600;padding:5px 10px;border-radius:9px;background:#e8edf3}
+#source.fresh {background:#ddf4eb;color:#08705b}
+#present {background:transparent;min-height:38px;font-size:14px;padding-block:7px}
+.monitor,.secondary {
+  --gutter:clamp(20px,3vw,40px);
+  background:white;
+  border:1px solid var(--line);
+  border-radius:18px;
+  box-shadow:0 3px 14px #16283904;
+}
+.overview {
+  padding:var(--gutter);
+  display:grid;
+  grid-template-columns:minmax(0,1.8fr) minmax(0,1fr) minmax(0,1fr);
+  gap:18px;
+  align-items:center;
+}
+.location,.measure {display:grid;gap:8px;align-content:start}
+.metric-label {color:var(--muted);font-size:14px;font-weight:500}
+#headline {font-size:clamp(30px,3vw,42px);font-weight:650;letter-spacing:-.045em;line-height:1.1}
+#seen,.measure small {margin:0;font-size:14px;color:var(--muted)}
+.measure {border-left:1px solid var(--line);padding-left:clamp(16px,3vw,40px)}
+.measure strong {font-size:clamp(26px,2.5vw,36px);letter-spacing:-.045em;line-height:1.2;font-weight:600}
+#signalUnit {font-size:.52em;color:var(--muted);letter-spacing:-.015em}
+.cue {background:#f0f5fb;border-radius:10px;margin:0 var(--gutter) 24px;padding:8px 14px;color:#344961;font-size:14px}
+.cue button {padding:6px 10px;min-height:36px;color:var(--blue);border:0;background:transparent;font-size:14px}
+.cue button:hover {background:#dfeaff}
+.live-plot {border-top:1px solid var(--line);padding:24px var(--gutter) 26px}
+.plot-header {margin-bottom:24px}
+#legend,#legend div {display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+#legend {gap:8px 24px;font-size:14px}
+#legend div:before {content:"";height:9px;width:9px;border-radius:50%;background:#058276}
+#legend div+div:before {background:#4964cf}
+#legend .quiet:before {opacity:.4}
+#legend span {font-weight:600}
+#legend small {font-size:13px}
+.plot-frame {display:flex;gap:14px;--height:clamp(145px,21vh,225px)}
+.plot-inner {position:relative;min-width:0;flex:1}
+.plot-ticks,.time-axis {display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+.plot-ticks {height:calc(var(--height) + 16px);flex-direction:column;text-align:right;margin-top:-8px}
+.time-axis {margin-top:10px}
+#signalGraph {display:block;width:100%;height:var(--height);overflow:visible}
+#signalGraph.dim {opacity:.35}
+#signalGraph path {vector-effect:non-scaling-stroke;fill:none}
+.guides {stroke:#e4eaf0;stroke-width:1;stroke-dasharray:4 4}
+.trace {stroke:#058276;stroke-linejoin:round;stroke-linecap:round;stroke-width:2.4}
+#lineB {stroke:#4964cf}
+#emptyGraph {position:absolute;top:42%;width:100%;text-align:center;color:var(--muted);font-size:14px}
+.secondary {margin-top:16px;overflow:hidden}
+.secondary details+details {border-top:1px solid var(--line)}
+.secondary summary {
+  display:flex;justify-content:space-between;align-items:center;
+  list-style:none;border:none;border-radius:0;padding:18px var(--gutter);font-size:16px;
+}
+.secondary summary::-webkit-details-marker {display:none}
+.secondary summary::after {content:"";width:7px;height:7px;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.secondary [open] summary::after {transform:rotate(225deg)}
+.secondary summary:focus-visible {outline-offset:-4px}
+.panel-body {padding:4px var(--gutter) 24px}
+#roomTotals {justify-content:flex-start;gap:8px 24px}
+#roomTotals span {color:var(--muted);margin-right:8px}
+#visits {max-height:340px;overflow:auto;margin:0 0 12px}
+.visit {display:grid;align-items:center;grid-template-columns:minmax(0,1fr) 1fr 80px;gap:8px;padding:12px 0;border-top:1px solid var(--line);font-size:15px}
+.visit time,#lastDetection {font-size:14px;color:var(--muted)}
+.visit span {text-align:right}
+#diagnostics .panel-body {font-size:14px}
+#chartNote {display:block;margin-bottom:18px}
+#readings {display:grid;grid-template-columns:1fr 1fr;gap:20px}
+body.present .plot-frame {--height:32vh}
+@media(max-width:760px) {
+  .overview {grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px 10px;align-items:start}
+  .location {grid-column:1/-1}
+  #proximityMetric {border-left:0;padding-left:0}
+  .measure,.location {gap:5px}
+  .plot-header {align-items:flex-start;flex-direction:column}
+  #legend {gap:8px 20px}
+  .cue {gap:4px;padding:10px 12px}
+  .cue button {padding-inline:0}
+  .plot-frame {gap:8px}
+  .visit {grid-template-columns:1fr auto;gap:2px}
+  .visit time {grid-column:1}
+  .visit span {grid-area:1/2/3/3}
+  #readings {grid-template-columns:1fr;gap:0}
+  .toolbar .actions {gap:8px}
+}
+@media(max-width:460px) {
+  .monitor,.secondary {--gutter:16px;border-radius:14px}
+  .overview {padding-block:22px}
+  .measure strong {font-size:24px}
+  .measure small,#seen,.metric-label {font-size:13px}
+  #legend {display:grid;grid-template-columns:1fr 1fr;width:100%;align-items:start}
+  #legend div {display:grid;grid-template-columns:10px 1fr;row-gap:0}
+  #legend small {grid-column:2}
+  .plot-frame {--height:130px}
+  .live-plot {padding-block:18px}
+  .secondary summary {padding-block:15px}
+  #source {font-size:12px}
+}

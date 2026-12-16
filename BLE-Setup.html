@@ -1,0 +1,581 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>BLE Asset Tracker | Windows setup and field guide</title>
+<style>
+:root{--ink:#122c37;--muted:#496470;--teal:#00685c;--edge:#d6e2e4;--pale:#e9f6f1;--link:#175aaf}
+*{box-sizing:border-box}
+html{scroll-padding-top:86px}
+body{margin:0;color:var(--ink);background:#edf2f4;font:16px/1.55 "Segoe UI",Arial,sans-serif;overflow-wrap:anywhere}
+main,.tools{width:min(960px,96%);margin:auto}
+header{position:sticky;top:0;z-index:2;background:#103540;color:white;box-shadow:0 3px 16px #0b2d3717}
+.tools,.align{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.tools{min-height:64px;padding:10px 0}
+header select{max-width:100%;min-width:0;flex:1;color:white;border:1px solid #63919a;background:#154552}
+header span{font-size:14px;font-weight:600;white-space:nowrap;color:#b7f2d8}
+progress{height:4px;width:100%;display:block;appearance:none;border:0;accent-color:#38cd9b}
+progress::-webkit-progress-bar{background:#24505c}
+progress::-webkit-progress-value{background:#38cd9b}
+section{margin:24px 0;background:white;border:1px solid var(--edge);padding:clamp(20px,5vw,54px);border-radius:18px;box-shadow:0 4px 15px #071e2c04}
+h1,h2,h3{line-height:1.15;letter-spacing:-.028em}
+h1,h2{margin:12px 0 18px}h1{font-size:clamp(34px,5vw,56px)}h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:20px;margin:24px 0 10px}
+.topic{display:flex;gap:12px;align-items:center;color:var(--teal);text-transform:uppercase;letter-spacing:1.35px;font-size:13px;font-weight:700}
+.topic b{border-radius:6px;background:var(--pale);padding:4px 8px}
+p,ul,ol{margin:10px 0 14px}ul,ol{padding-left:1.5em}
+li{margin:7px 0;padding-left:3px}li::marker{font-weight:700;color:var(--teal)}
+a{color:var(--link);text-underline-offset:3px}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #347edb;outline-offset:3px}
+strong,b{font-weight:650}
+.lead{font-size:1.12em;color:var(--muted)}
+figure{margin:18px auto 12px;max-width:100%}
+figure a{display:block}
+figure img{display:block;max-width:100%;max-height:540px;height:auto;width:auto;margin:auto;border-radius:10px;border:1px solid var(--edge)}
+figcaption,.note,small,footer{font-size:14px;color:var(--muted)}
+figcaption{margin:7px 0 0;text-align:center}
+.duo{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:22px;align-items:center}
+.duo.swap{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}
+.duo figure{margin:12px auto}
+.duo img{max-height:460px}
+table{border-collapse:collapse;width:100%;margin:10px 0 16px}
+th,td{padding:10px;text-align:left;vertical-align:top;border-bottom:1px solid var(--edge)}
+th{color:var(--muted);font-size:.92em;background:#f0f5f7}
+td:first-child,th:first-child{width:28%;font-weight:600}
+.snippet,aside,.done,.builder{padding:14px 16px;border-radius:10px;margin:14px 0}
+.snippet{background:#eef3f7;display:flex;align-items:center;gap:12px}
+pre,code{font: .92em/1.55 Consolas,"Courier New",monospace;overflow-wrap:anywhere;white-space:pre-wrap}
+pre{flex:1;min-width:0;margin:0;user-select:all}
+button,select,input{font:inherit;border-radius:7px;padding:9px 12px;border:1px solid #b5cbd1;color:inherit;background:white}
+button,select{font-size:14px;font-weight:600;cursor:pointer}
+button:hover{background:#f3fffc}
+header button{color:var(--ink)}
+aside{background:#fff5df;color:#68420d;border-left:4px solid #d78c23}
+.done{display:flex;gap:12px;align-items:center;background:var(--pale);cursor:pointer;font-weight:600;color:#08584b;margin:22px 0 0}
+.done input{flex:0 0 auto;width:20px;height:20px;accent-color:var(--teal)}
+.done:has(:checked){background:#cef0df}
+.builder{border:1px solid var(--edge);background:#f5f9fb}
+.builder input{display:block;width:100%;margin:8px 0}
+.builder a{font-weight:600}
+footer{text-align:center;padding:8px 16px 38px}
+.print{display:none}
+@media(max-width:660px){
+  body{font-size:15px}main,.tools{width:96%}section{margin:12px 0;padding:18px 14px}
+  header strong,.tools button{display:none}.tools{gap:8px;min-height:52px}
+  .duo,.duo.swap{display:block}td,th{padding:8px 5px}
+  .topic{font-size:11px}.snippet{flex-wrap:wrap;padding:10px}.snippet pre{flex:1 1 100%}
+  button,select{min-height:40px}.builder input{font-size:16px}.builder{padding:10px}
+}
+@page{size:A4;margin:16mm 16mm 18mm}
+@media print{
+  *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  body{background:white;font-size:10.5pt;line-height:1.37}
+  header,button,.screen,.builder,footer{display:none!important}.print{display:block}
+  main{width:100%}section{margin:0;border:0;padding:0;border-radius:0;box-shadow:none}
+  section+section{break-before:page}
+  h1{font-size:32pt}h2{font-size:22pt}h3{font-size:13pt;margin:15px 0 6px}
+  h1,h2{margin:10px 0 12px}p,ul,ol,table,.snippet,aside,figure,.done{margin:9px 0}
+  p,ul,ol{orphans:2;widows:2}li{margin:5px 0}
+  .topic{font-size:9pt}.note,small,figcaption{font-size:9.3pt}
+  td,th{padding:6px 8px}aside,.snippet,.done{padding:10px 13px}
+  #session figure img{max-height:340px}
+  #history figure img{max-height:408px}
+  #restart h3{margin-top:11px}
+  #restart .snippet,#restart p{margin:7px 0}
+  .snippet{display:block}pre,code{font-size:9.4pt;line-height:1.35}
+  .done input{width:14px;height:14px}.done{margin-top:14px}
+  .duo{gap:14px}figure img,.duo img{max-height:var(--ph,315px);border-radius:6px}
+  tr,figure,.snippet,aside,.done{break-inside:avoid}
+  a{color:#105894}figure a{pointer-events:none}
+}
+</style>
+</head>
+<body>
+<header><div class="tools">
+<strong>BLE Asset Tracker</strong>
+<select id="chapters" aria-label="Jump to a section"></select>
+<span id="count" aria-live="polite"></span>
+<button id="printGuide">Print guide</button></div>
+<progress id="progress" value="0" max="1" aria-label="Completed checks"></progress>
+</header>
+<main>
+<section id="start">
+<div class="topic"><b>01</b>BLE Asset Tracker   /   Windows field guide</div>
+<h1>Two rooms, four devices</h1>
+<p class="lead">Set up a Bluetooth tracker on two Windows laptops. Carry one Android phone through two rooms and watch its signal, estimated room and visit history on a second phone.</p>
+<div class="duo">
+<div>
+<h3>Who does what?</h3>
+<p><strong>Laptop A · Studio.</strong> Runs the server, the host dashboard and one Bluetooth receiver. Keep the host tab open so you can approve devices.</p>
+<p><strong>Laptop B · Office.</strong> Runs a second receiver. It sends its measurements to Laptop A.</p>
+<p><strong>Phone 1 · Beacon.</strong> An Android phone broadcasts a short Bluetooth Low Energy (BLE) message. Carry it between the rooms.</p>
+<p><strong>Phone 2 · Viewer.</strong> An Android phone or iPhone opens the dashboard in a browser. It can travel with the person doing the test.</p>
+</div>
+<figure style="--ph:410px"><a href="docs/ble-setup/mobile.png" target="_blank" rel="noreferrer"><img src="docs/ble-setup/mobile.png" alt="The viewer shows Studio, Near, two receiver traces and three expandable panels."></a><figcaption>Phone view with example readings.</figcaption></figure>
+</div>
+<h3>Pick your starting point</h3>
+<table><tbody>
+<tr><td>First setup</td><td>Work through <a href="#files">02 to 12</a> in order. Prepare both laptops before creating a timed session.</td></tr>
+<tr><td>Only setting up B</td><td>Start with the receiver package in <a href="#files">02</a>, follow the instructions marked B and wait for the host at <a href="#receivers">09</a>.</td></tr>
+<tr><td>Already installed</td><td>Use the <a href="#restart">restart checklist</a>. For a blocked step, go to <a href="#net-help">network and sign-in</a> or <a href="#ble-help">approval and Bluetooth</a>.</td></tr>
+<tr><td>Extra features</td><td>Explore <a href="#history">history and radar</a>, <a href="#map">floor plans</a>, <a href="#assets">multiple assets</a> and <a href="#camera">camera or simulation modes</a>.</td></tr>
+</tbody></table>
+<p class="note">These screenshots come from an isolated test session. All names, readings, times and locations shown are examples. Grey areas hide temporary identifiers or codes. Use the values on your own screens. The live app waits for observations from your devices.</p>
+<p class="screen note">Select any screenshot for a larger view. Checkboxes track your progress until you reload this page.</p>
+</section>
+<section id="files">
+<div class="topic"><b>02</b>Preparation   /   both laptops</div>
+<h2>Download and unpack the project</h2>
+<p class="lead">Choose one Windows laptop as A and the other as B. You need administrator access for some installations, internet access for downloads and permission to use both phones.</p>
+<h3>On Laptop A</h3>
+<ol>
+<li>Open <a href="https://github.com/vajeedashaik/ble-asset-tracker-frontend">vajeedashaik/ble-asset-tracker-frontend on GitHub</a>. Select <strong>main</strong>, then <strong>Code → Download ZIP</strong>. If the repository is private, sign in with an account that has access or ask the owner for the current project ZIP.</li>
+<li>In File Explorer, open Downloads. Right-click the ZIP and choose <strong>Extract All</strong>. Use a short folder path in your own writable space. Finish extracting before running commands.</li>
+<li>Open the inner folder containing <code>app.py</code>, <code>backend</code>, <code>receiver</code>, <code>BLE-Setup.html</code> and <code>Laptop-B.zip</code>. This is the <strong>project folder</strong>. Keep the <code>docs</code> folder beside the HTML guide for its screenshots.</li>
+</ol>
+<h3>On Laptop B</h3>
+<ol>
+<li>Copy only <strong>Laptop-B.zip</strong> from A using a USB drive or a private transfer. This package includes the receiver and this illustrated guide. If B already has the same project revision, its project folder also works.</li>
+<li>Right-click the smaller ZIP and select <strong>Extract All</strong>. Open the folder containing <code>receiver</code> and <code>BLE-Setup.html</code>. Create a separate Python environment on B in the next steps. Copying A’s installed environment can break paths on B.</li>
+</ol>
+<h3>Open PowerShell in the right folder</h3>
+<p>On each laptop, click File Explorer’s address bar, type <code>powershell</code> and press Enter. The prompt starts with <code>PS</code>. Paste only a command from the grey blocks, then press Enter. Wait for the prompt to return after an installation.</p>
+<p><strong>Both laptops</strong> should print <strong>True</strong> for this check.</p>
+<div class="snippet"><pre>Test-Path .\receiver\receiver.py</pre></div>
+<p><strong>Only A</strong> needs to print <strong>True</strong> here.</p>
+<div class="snippet"><pre>Test-Path .\backend\requirements.txt</pre></div>
+<p>If you see False, go up or down one folder in Explorer until you see the expected files, then open PowerShell there again.</p>
+<p class="note">Reference · <a href="https://docs.github.com/en/repositories/working-with-files/using-files/downloading-source-code-archives">GitHub’s source archive instructions</a></p>
+<label class="done"><input type="checkbox">I have extracted the files and opened PowerShell in the correct folder on both laptops.</label>
+</section>
+<section id="python">
+<div class="topic"><b>03</b>First installation   /   both laptops</div>
+<h2>Prepare Python and Bluetooth</h2>
+<p class="lead">Use 64-bit Windows with Python 3.12 on each laptop. A built-in BLE adapter or a compatible USB Bluetooth adapter is required on both.</p>
+<h3>Check for Python</h3>
+<p>In each PowerShell window, run this single line.</p>
+<div class="snippet"><pre>py -3.12 --version</pre></div>
+<p>If you see <strong>Python 3.12.x</strong>, continue to the hardware checklist. The final number may differ. If Windows reports a missing command or runtime, follow the installation steps.</p>
+<h3>Install Python if needed</h3>
+<ol>
+<li>Open <a href="https://www.python.org/downloads/windows/">Python for Windows</a>. Choose the <strong>Python install manager</strong> from the official site. Open its installer and finish setting it up.</li>
+<li>Close and reopen PowerShell in the folder from <a href="#files">02</a>. Install the 3.12 runtime with the manager.</li>
+</ol>
+<div class="snippet"><pre>pymanager install 3.12</pre></div>
+<p>Repeat <code>py -3.12 --version</code>. If another launcher takes priority, try the following check.</p>
+<div class="snippet"><pre>python --version</pre></div>
+<p>If this reports 3.12.x, replace <code>py -3.12</code> with <code>python</code> in the environment creation commands only. If neither works, reopen the terminal after installation and review the <a href="https://docs.python.org/3/using/windows.html">Windows Python instructions</a> before proceeding.</p>
+<h3>Check both laptop radios</h3>
+<ul>
+<li>In Windows Settings, open <strong>Bluetooth &amp; devices</strong> and switch Bluetooth on. If the switch is missing, check Device Manager for an enabled Bluetooth adapter and its driver.</li>
+<li>Under <strong>Time &amp; language → Date &amp; time</strong>, enable automatic time and select <strong>Sync now</strong> where available. The tracker checks the receiver clocks against the server within three seconds.</li>
+<li>Plug in both laptops. Keep the lids open and prevent sleep for the duration of the test. Place them on stable surfaces inside their separate rooms, away from the connecting doorway.</li>
+<li>Phone 1 needs BLE advertising support. For Phone 2, use an up-to-date web browser. Bluetooth pairing between phones and laptops is unnecessary.</li>
+</ul>
+<aside><strong>Managed computers</strong> may restrict Python, Bluetooth or private networking. Ask the administrator for access if a policy blocks installation.</aside>
+<label class="done"><input type="checkbox">Both laptops report Python 3.12 and have Bluetooth turned on.</label>
+</section>
+<section id="install">
+<div class="topic"><b>04</b>First installation   /   PowerShell</div>
+<h2>Install the tracker software</h2>
+<p>Use a normal PowerShell window in each folder from <a href="#files">02</a>. Each command below runs separately. The first creates a private Python folder named <code>.venv</code>. An empty result after this command is normal.</p>
+<h3>A and B · Install the receiver on each laptop</h3>
+<div class="snippet"><pre>py -3.12 -m venv .\receiver\.venv</pre></div>
+<div class="snippet"><pre>.\receiver\.venv\Scripts\python.exe -m pip install -r .\receiver\requirements.txt</pre></div>
+<div class="snippet"><pre>.\receiver\.venv\Scripts\python.exe -m pip check</pre></div>
+<p>Expect <strong>No broken requirements found.</strong> Confirm the receiver can load its Bluetooth libraries without connecting to a session.</p>
+<div class="snippet"><pre>.\receiver\.venv\Scripts\python.exe .\receiver\receiver.py --help</pre></div>
+<p>The help text should include <code>--station</code> and <code>--diagnostic</code>. B’s Python setup is complete.</p>
+<h3>A only · Install the web server</h3>
+<p>Stay in the project folder. The server has its own package versions. Keep the two environments separate.</p>
+<div class="snippet"><pre>py -3.12 -m venv .\backend\.venv</pre></div>
+<div class="snippet"><pre>.\backend\.venv\Scripts\python.exe -m pip install -r .\backend\requirements.txt</pre></div>
+<div class="snippet"><pre>.\backend\.venv\Scripts\python.exe -m pip check</pre></div>
+<p>Again, look for <strong>No broken requirements found.</strong> Only A needs this second environment. Live tracking needs no dataset downloads, model training, Node.js or Streamlit.</p>
+<aside><strong>If an installation stops with red text</strong>, check the first error. A missing file usually means the wrong folder. For a download problem, reconnect to the internet and retry the same installation command. For a version error, check Python 3.12 and 64-bit Windows. These commands work without activating an environment or changing the execution policy.</aside>
+<p class="note">After a future project update, repeat the matching pip install and pip check commands on each laptop if the requirements have changed.</p>
+<label class="done"><input type="checkbox">Both receivers show their help and the backend on A passes pip check.</label>
+</section>
+<section id="server">
+<div class="topic"><b>05</b>Start the dashboard   /   Laptop A</div>
+<h2>Run the server and check the first page</h2>
+<p class="lead">Leave one PowerShell window for the server, one for private sharing and one for Receiver A. Laptop B will only need its receiver window.</p>
+<h3>Window A1 · Start the server</h3>
+<p>From the main project folder on A, paste this entire command as one line. This same command starts the tracker again after a shutdown.</p>
+<div class="snippet"><pre>.\backend\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir .\backend --host 127.0.0.1 --port 8001 --workers 1 --no-access-log</pre></div>
+<p>Wait for <strong>Application startup complete</strong> and <strong>Uvicorn running on http://127.0.0.1:8001</strong>. The occupied terminal is expected. Leave it open.</p>
+<p>In a browser on A, visit <a href="http://127.0.0.1:8001/live">http://127.0.0.1:8001/live</a>. This first visit only checks that the app loads.</p>
+<figure style="--ph:284px"><a href="docs/ble-setup/start.png" target="_blank" rel="noreferrer"><img src="docs/ble-setup/start.png" alt="Tracker welcome page with two entry buttons and an empty radar illustration."></a><figcaption>The welcome page should offer Set up live tracking and Join session.</figcaption></figure>
+<aside><strong>Stop here before starting the session.</strong> The address 127.0.0.1 always means the current device. A QR link created on this local page would send the phone back to itself. Create the session from the shared link in step 07.</aside>
+<h3>Check the correct version</h3>
+<p>Open <a href="http://127.0.0.1:8001/api/v1/live/preflight">the local preflight page</a>. A plain text response containing <code>"schemaVersion":1</code> and <code>"canReuseBeacon":true</code> confirms the expected version. Ignore extra fields. An occupied port with a different response means a different server is running. Identify that server before continuing.</p>
+<p class="note">A startup message about a mock replay model describes a separate replay feature. Live tracking is blank until an enrolled device sends observations. Use this guide’s port 8001 throughout, even if an older quick start mentions port 8000.</p>
+<label class="done"><input type="checkbox">I see the welcome page and the correct version on Laptop A.</label>
+</section>
+<section id="network">
+<div class="topic"><b>06</b>Private connection   /   A, B and Phone 2</div>
+<h2>Create one address for everyone</h2>
+<p>The tracker requires HTTPS for remote connections. This guide uses <a href="https://tailscale.com/docs/features/tailscale-serve">Tailscale Serve</a> to share A’s running server privately. If your organization already provides a trusted HTTPS address for this tracker, skip installation and check that address below.</p>
+<h3>Connect the three networked devices</h3>
+<ol>
+<li><a href="https://tailscale.com/download">Install Tailscale</a> on both laptops and the viewer phone. Phone 1 only needs Bluetooth after you install nRF Connect.</li>
+<li>Sign in on each device and connect to the same private Tailscale network. For personally owned devices the same account is simplest. For a team, use separate authorized accounts on the same network. Never share a password.</li>
+<li>On both laptops run <code>tailscale status</code>. Look for the other laptop and phone. If you get <strong>Logged out</strong> or a device is missing, use <a href="#net-help">step 17</a> before generating any codes.</li>
+</ol>
+<h3>Window A2 · Start private sharing</h3>
+<p>Use a private network limited to trusted devices. This shares the server’s replay API as well as the tracker. Certificate logs can disclose the computer’s DNS name. Choose an appropriate name before enabling <a href="https://tailscale.com/docs/how-to/set-up-https-certificates">HTTPS certificates</a>. Use Serve and keep public Funnel sharing off.</p>
+<p>On A open Start, search for PowerShell, right-click it and choose <strong>Run as administrator</strong>. Leave A1 running. In the new window run this command.</p>
+<div class="snippet"><pre>tailscale serve 8001</pre></div>
+<p>Follow any HTTPS setup link and rerun the command if instructed. Copy the HTTPS address under <strong>Available within your tailnet</strong>. Keep A2 open.</p>
+<h3>Verify your own address</h3>
+<p>The following addresses are examples. Replace <code>studio.example.ts.net</code> with the exact name from A2. Keep <code>https://</code>. No extra <code>:8001</code> is needed on the private Serve address.</p>
+<table><tbody>
+<tr><td>Receiver site</td><td><code>https://studio.example.ts.net</code></td></tr>
+<tr><td>Browser dashboard</td><td><code>https://studio.example.ts.net/live</code></td></tr>
+<tr><td>Connection test</td><td><code>https://studio.example.ts.net/api/v1/live/preflight</code></td></tr>
+</tbody></table>
+<div class="builder">
+<label for="base"><strong>Build the links using your own HTTPS address</strong></label>
+<input id="base" type="url" autocomplete="off" spellcheck="false" placeholder="https://your-laptop.your-network.ts.net">
+<small id="feedback" aria-live="polite">This formats the links on your device. Leave out invitation codes.</small>
+<div id="links" hidden><p>Receiver site<br><code id="origin"></code></p><p><a id="probe" target="_blank" rel="noreferrer">Check server</a> &nbsp; / &nbsp; <a id="openApp" target="_blank" rel="noreferrer">Open shared dashboard</a></p></div>
+</div>
+<p>Open the connection test on both laptops. Check for the same two fields as in step 05. On Phone 2, open the browser dashboard. Resolve any browser certificate warning before proceeding.</p>
+<label class="done"><input type="checkbox">The private link works on both laptops and Phone 2.</label>
+</section>
+<section id="session">
+<div class="topic"><b>07</b>Host dashboard   /   Laptop A</div>
+<h2>Name the phone and both rooms</h2>
+<p>Open the shared HTTPS address ending in <code>/live</code> on A. Close the unused local welcome tab to avoid confusion. Keep this shared tab open for approvals and configuration.</p>
+<div class="duo"><div>
+<h3>Create a session</h3>
+<ol>
+<li>Click <strong>Set up live tracking</strong>. Choose an asset name you will recognize.</li>
+<li>Enter distinct names for the rooms. This guide uses <strong>Studio</strong> for Laptop A and <strong>Office</strong> for Laptop B.</li>
+<li>To demonstrate entry alerts, choose <strong>Station B</strong> under Restricted zone. Otherwise leave it at None.</li>
+<li>For a new beacon, leave <strong>Use an existing nRF Connect beacon</strong> closed. The app will generate a new identifier.</li>
+<li>Click <strong>Create tracked asset</strong>. The 90-minute session starts now. The footer should identify this tab as <strong>Host</strong>.</li>
+</ol>
+</div>
+<figure style="--ph:390px"><a href="docs/ble-setup/create.png" target="_blank" rel="noreferrer"><img src="docs/ble-setup/create.png" alt="The new session form has two room names and Station B selected as restricted."></a><figcaption>Example settings for Studio and Office.</figcaption></figure>
+</div>
+<p><strong>Already advertising?</strong> Before creating the asset, expand the existing beacon option and enter the exact 36-character Service UUID currently in your phone’s advertising data. Check it under <strong>Setup → Source</strong> afterwards.</p>
+<h3>Three values you will see</h3>
+<table><thead><tr><th>Value</th><th>Where it goes</th></tr></thead><tbody>
+<tr><td>Service UUID</td><td>The public identifier that Phone 1 broadcasts. Copy the entire value with all four hyphens. Each moving asset needs a different UUID.</td></tr>
+<tr><td>One-time code</td><td>An eight-character invitation for one laptop or viewer. Enter it only on that device. A new code is required for every join.</td></tr>
+<tr><td>Request ID</td><td>Compare this identifier between the joining device and the host before approving. You never type it as the join code.</td></tr>
+</tbody></table>
+<aside><strong>Want to track two phones at once?</strong> Add them now in <a href="#assets">step 15</a>. Adding assets later disconnects the receivers and clears calibration.</aside>
+<label class="done"><input type="checkbox">The original shared tab shows Host and the correct room names.</label>
+</section>
+<section id="beacon">
+<div class="topic"><b>08</b>Bluetooth   /   Phone 1</div>
+<h2>Start the Android beacon</h2>
+<p>On A open <strong>Setup → 1 · Source</strong>. Keep the selected asset’s UUID visible. The grey block in the image hides a disposable test identifier.</p>
+<figure style="--ph:300px"><a href="docs/ble-setup/beacon.png" target="_blank" rel="noreferrer"><img src="docs/ble-setup/beacon.png" alt="Android source instructions with the Copy UUID and Invite devices buttons."></a><figcaption>Use Copy UUID on your own dashboard. The value belongs to the selected phone.</figcaption></figure>
+<h3>Set up nRF Connect</h3>
+<ol>
+<li>Enable Bluetooth. Install <a href="https://play.google.com/store/apps/details?id=no.nordicsemi.android.mcp">nRF Connect for Mobile by Nordic Semiconductor</a> on Phone 1. Grant Nearby devices access and open <strong>Advertiser</strong>. Names may vary by version.</li>
+<li>Tap the plus or add button to make one advertising set. If needed, give the set a local name. Open <strong>Advertising data</strong>, add a <strong>Service UUID</strong> and choose the 128-bit option if asked.</li>
+<li>Transfer the public UUID to Phone 1 or type it exactly. Check all five groups. Avoid placing it in Service Data, a GATT service or the scan response. Remove optional name, manufacturer and extra data fields if the payload is too large.</li>
+<li>Save the set. Prefer legacy, non-connectable advertising and a balanced interval (250 to 500 ms if offered). Keep the transmit power fixed. Start the set with its switch or play button.</li>
+<li>Keep the phone awake and the advertiser in front. Confirm it shows as active. Return to the host’s <strong>Invite devices</strong> button. The graph will stay empty until at least one receiver joins and hears the UUID.</li>
+</ol>
+<aside><strong>No Advertiser tab?</strong> Check the phone’s permissions and BLE advertising support. Another Android phone with advertising support can take this role. If neither phone supports advertising, see <a href="#camera">camera checkpoints</a>.</aside>
+<label class="done"><input type="checkbox">One active advertising set broadcasts exactly the UUID shown on A.</label>
+</section>
+<section id="receivers">
+<div class="topic"><b>09</b>Host and receivers   /   one laptop at a time</div>
+<h2>Invite A first, then B</h2>
+<p>Open a new normal PowerShell window in each laptop’s folder from step 02. Call them <strong>A3</strong> and <strong>B1</strong>. Keep A1 and A2 open. Each laptop runs one scanner.</p>
+<div class="duo"><div>
+<h3>Start with A3</h3>
+<p>On the original host tab choose <strong>Setup → 2 · Invite</strong>. Select <strong>Windows receiver · Studio</strong>. Generate a code only when A3 is ready.</p>
+</div>
+<figure style="--ph:105px"><a href="docs/ble-setup/invite.png" target="_blank" rel="noreferrer"><img src="docs/ble-setup/invite.png" alt="Invite form with Windows receiver for Studio and Generate code."></a><figcaption>Choose the room assigned to this laptop.</figcaption></figure>
+</div>
+<p>Click <strong>Copy command</strong> on the host and run it in A3. It includes the correct site. Type the one-time code into the terminal when prompted, then press Enter. <strong>Nothing appears while you type the code.</strong> This is normal. Go straight to step 10 and approve A.</p>
+<figure style="--ph:196px"><a href="docs/ble-setup/command.png" target="_blank" rel="noreferrer"><img src="docs/ble-setup/command.png" alt="Receiver invitation with countdown, Copy command and Copy code."></a><figcaption>For B, the ticket should show Office. The invitation and command are hidden in this example.</figcaption></figure>
+<h3>Next connect Laptop B</h3>
+<p>In the same host tab select <strong>Windows receiver · Office</strong>. Generate a fresh code. To avoid transferring the entire command to B, run the B line below in B1. At <strong>Shared site origin</strong> paste the shared HTTPS address without <code>/live</code>. Enter B’s new code. Return immediately to A to approve B in step 10.</p>
+<p><strong>B1 · Office</strong></p>
+<div class="snippet"><pre>.\receiver\.venv\Scripts\python.exe .\receiver\receiver.py --station lab-b</pre></div>
+<p><strong>A3 · Studio</strong> can also use this manual method if Copy command is unavailable. Skip this line if A is already connected.</p>
+<div class="snippet"><pre>.\receiver\.venv\Scripts\python.exe .\receiver\receiver.py --station lab-a</pre></div>
+<aside><strong>Two separate timers.</strong> The code works once for two minutes. After code acceptance you have two minutes to approve the request. Generating a code alone does not create a request.</aside>
+</section>
+<section id="approve">
+<div class="topic"><b>10</b>Host dashboard   /   Laptop A</div>
+<h2>Approve the matching request</h2>
+<p>Repeat the first three actions once for A and once for B. The second person can read the request ID aloud, or you can compare the two screens yourself.</p>
+<ol>
+<li>Watch for <strong>Waiting for host approval. Verify request</strong> followed by an ID in the receiver terminal. Leave that terminal running.</li>
+<li>On A, in the same tab that generated the code, open <strong>Setup</strong> and scroll below the invitation to <strong>Access requests &amp; members</strong>. Look for the matching room and the word <strong>Verify</strong>.</li>
+<li>Compare the entire request ID. Click <strong>Approve</strong> only on the matching row. The row should change to <strong>Joined</strong>. The receiver then prints <strong>Approved</strong> and starts scanning.</li>
+</ol>
+<figure style="--ph:180px"><a href="docs/ble-setup/approve.png" target="_blank" rel="noreferrer"><img src="docs/ble-setup/approve.png" alt="Access requests panel showing one joined station and a separate Verify row with Approve and Decline buttons."></a><figcaption>Studio is already joined. Office is waiting. Click Approve on the Office row after matching the ID.</figcaption></figure>
+<h3>What should change next?</h3>
+<table><tbody>
+<tr><td>Joined</td><td>The receiver has host permission. It may still be looking for the beacon. Leave the terminal open.</td></tr>
+<tr><td>Live · 1 of 2 receivers</td><td>One laptop currently hears the selected phone. Both laptops might already be approved. Check the two member rows before requesting another code.</td></tr>
+<tr><td>Live · 2 of 2 receivers</td><td>Both laptops have fresh beacon readings. A graph with two traces should appear on Track. The room may still say Signal only until calibration.</td></tr>
+</tbody></table>
+<h3>If the request disappears</h3>
+<p>If B prints <strong>Request or stream expired</strong> after waiting, the pending row has been removed. On A generate a fresh Office receiver code. In B1 press the Up Arrow to recall the last receiver command, press Enter and use the new code. Return to A immediately. Keep A’s receiver and session running.</p>
+<p>Seeing no requests at all? Confirm the footer says Host. Check the original tab that issued that invitation. A new browser tab, the local address or a viewer session can show a different session.</p>
+<label class="done"><input type="checkbox">Studio and Office both show Joined and both terminals are running.</label>
+</section>
+<section id="viewer">
+<div class="topic"><b>11</b>Mobile dashboard   /   Phone 2</div>
+<h2>Connect the viewer</h2>
+<p class="lead">Phone 2 shows the same session while you carry Phone 1. You can leave this phone with an observer or carry both phones through the rooms.</p>
+<h3>Invite the phone from Laptop A</h3>
+<ol>
+<li>Confirm the private network is connected on Phone 2. Keep the Android beacon running on Phone 1.</li>
+<li>On the original host tab choose <strong>Setup → Invite → Viewer · iPhone or browser</strong>. Generate a new invitation. Keep receiver codes separate from viewer invitations.</li>
+<li>Scan the QR with Phone 2’s normal camera and open the link in a browser. Check that it leads to your shared address. The role and code should already be filled in.</li>
+</ol>
+<div class="duo swap">
+<figure style="--ph:190px"><a href="docs/ble-setup/viewer.png" target="_blank" rel="noreferrer"><img src="docs/ble-setup/viewer.png" alt="Viewer ticket with masked invitation, expiry text and buttons to copy the URL or code."></a><figcaption>The host displays a short-lived viewer code and QR here. Both are hidden for this guide.</figcaption></figure>
+<figure style="--ph:275px"><a href="docs/ble-setup/join.png" target="_blank" rel="noreferrer"><img src="docs/ble-setup/join.png" alt="Join session form showing Viewer, Join code and Request access."></a><figcaption>The viewer can also enter the code manually.</figcaption></figure>
+</div>
+<h3>Finish the join on both screens</h3>
+<ol>
+<li>If scanning fails, open the shared HTTPS link ending in <code>/live</code> directly on Phone 2. Tap <strong>Join session</strong>, choose Viewer and type the new eight-character viewer code. Leave out any spaces.</li>
+<li>Tap <strong>Request access</strong> on Phone 2. On A compare the displayed ID with the pending Viewer row under <strong>Access requests &amp; members</strong>. Approve the matching row within two minutes.</li>
+<li>Check that the phone shows the asset name and that its footer says <strong>Viewer</strong>. The host tab on A retains the setup controls. To disconnect only this viewer, tap <strong>Leave</strong> on the phone.</li>
+</ol>
+<aside>If the QR leads to localhost or 127.0.0.1, the invitation was created on the local site. See <a href="#net-help">step 17</a> for the manual join option. Never post invitation QR codes or links publicly.</aside>
+<label class="done"><input type="checkbox">The viewer and host show the same asset and both receiver names.</label>
+</section>
+<section id="check">
+<div class="topic"><b>12</b>Calibration   /   Laptop A and Phone 1</div>
+<h2>Teach the tracker your two rooms</h2>
+<p>On A choose the asset, open <strong>Setup → Check</strong> and wait until both laptops say <strong>Ready</strong>. Move Phone 1 to each position <strong>before</strong> pressing Start measurement. Keep it still for the entire countdown. With one operator, leave the phone in place and walk back to A to press the button.</p>
+<figure style="--ph:212px"><a href="docs/ble-setup/ready.png" target="_blank" rel="noreferrer"><img src="docs/ble-setup/ready.png" alt="Studio and Office show Ready with a Start measurement button and the midpoint instruction."></a><figcaption>Example of two ready receivers at the first measurement.</figcaption></figure>
+<table><thead><tr><th>Measurement</th><th>Hold the phone here for 15 seconds</th></tr></thead><tbody>
+<tr><td>1 · Midpoint</td><td>Between the rooms, such as at the doorway. This measures how the laptop radios differ.</td></tr>
+<tr><td>2 · Near A</td><td>Beside Laptop A, inside Studio. Remember this spot.</td></tr>
+<tr><td>3 · Near B</td><td>Beside Laptop B, inside Office. Remember this spot too.</td></tr>
+<tr><td>4 · Return to A</td><td>Repeat the first Studio position to check the measurement.</td></tr>
+<tr><td>5 · Return to B</td><td>Repeat the Office position. Wait for Calibration complete.</td></tr>
+</tbody></table>
+<p>Allow at least 75 seconds plus walking time. Both receivers need to hear the phone throughout. Follow the current on-screen step after a retry. Avoid changing transmit power, phone orientation or laptop position between measurements.</p>
+<div class="duo">
+<div><h3>Optional proximity adjustment</h3>
+<p>If proximity still says <strong>Calibration needed</strong>, expand <strong>Calibrate proximity by receiver</strong>. Select A. Measure near the laptop for eight seconds, then at the far edge of the room for eight seconds. Repeat for B if needed.</p>
+<p>This also works with a single laptop. A manual calibration overrides automatic thresholds for that receiver and asset.</p></div>
+<figure style="--ph:178px"><a href="docs/ble-setup/near.png" target="_blank" rel="noreferrer"><img src="docs/ble-setup/near.png" alt="Per-receiver proximity control with station selection and a Measure near button."></a><figcaption>Example thresholds only. Use your own results.</figcaption></figure>
+</div>
+<label class="done"><input type="checkbox">Track can show the room and proximity after a steady hold in each room.</label>
+</section>
+<section id="history">
+<div class="topic"><b>13</b>Track   /   Live dashboard</div>
+<h2>Read the graph and movement history</h2>
+<p>Open <strong>Track</strong>. Stand in each room for several seconds. Check the room, receiver count, proximity and last-seen time before comparing the two signal traces.</p>
+<figure style="--ph:454px"><a href="docs/ble-setup/dashboard.png" target="_blank" rel="noreferrer"><img src="docs/ble-setup/dashboard.png" alt="Desktop dashboard with two crossing signal traces, a Studio estimate and Office to Studio visit."></a><figcaption>Example session with the latest visit in Studio. Test readings are for illustration only.</figcaption></figure>
+<table><tbody>
+<tr><td>Live signal</td><td>The graph shows 30 seconds of raw signal strength (RSSI). Green is A and blue is B. Higher readings are stronger. For example, -50 dBm is stronger than -80 dBm. Walls and body position affect the reading.</td></tr>
+<tr><td>Signal strength</td><td>The large value is the five-second median for the estimated room’s receiver. When the room is unknown it uses the strongest fresh receiver.</td></tr>
+<tr><td>Proximity</td><td>Near, Medium and Far refer to the named laptop. These are calibrated categories. A dash means a current value is unavailable. Signal Lost appears after 15 seconds without a new observation.</td></tr>
+<tr><td>Room estimate</td><td>Signal only means there is no reliable room yet. Room uncertain can appear near a doorway. A switch needs at least two seconds of new evidence from both laptops.</td></tr>
+<tr><td>Movement history</td><td>Expand to see the latest visit first, transition times, last detection and total confirmed time per room. Unknown periods are excluded. Only time backed by both receivers counts.</td></tr>
+</tbody></table>
+<p class="note">For a larger display click <strong>Present</strong>. Select Exit presentation or press Escape to restore the navigation.</p>
+</section>
+<section id="map">
+<div class="topic"><b>14</b>Track and floor plan   /   Location views</div>
+<h2>Use the radar and map your space</h2>
+<h3>Compare the receivers</h3>
+<p>On Track expand <strong>Radar and rooms → Signal radar</strong>. Choose Studio or Office. Select a numbered asset, switch the receiver and see how its strength changes. Pause sweep freezes the animation while measurements continue. Choose <strong>Zones</strong> to see the room indicators.</p>
+<figure style="--ph:252px"><a href="docs/ble-setup/radar.png" target="_blank" rel="noreferrer"><img src="docs/ble-setup/radar.png" alt="Circular radar with the receiver selector, an asset marker and a pause control."></a><figcaption>Example radar. Stronger signals move inward. The angle separates assets visually.</figcaption></figure>
+<p>Only enrolled beacons with fresh readings appear. The radar cannot determine a compass direction or a distance in metres. Two laptops cannot automatically discover walls or exact phone coordinates.</p>
+<div class="duo"><div>
+<h3>Add a real floor plan</h3>
+<ol>
+<li>Open <strong>Floor plan</strong>. Choose <strong>Import image</strong> for a top-down PNG, JPEG or WebP up to 15 MB. A sketch or an exported scan from the optional <strong>Scan with Android</strong> guide also works.</li>
+<li>Alternatively enter total width and depth in metres and select <strong>Draw layout</strong>.</li>
+<li>Name the location. Select <strong>Place A</strong>, tap its real location, then repeat for <strong>Place B</strong>.</li>
+<li>Select <strong>Wall</strong> and tap both endpoints for each segment. Leave gaps for doors. Use Undo if needed.</li>
+<li>Choose <strong>Save plan</strong>. The green ring highlights the receiver in the estimated room. Use Edit for corrections or New plan at another site.</li>
+</ol>
+</div>
+<figure style="--ph:322px"><a href="docs/ble-setup/floor.png" target="_blank" rel="noreferrer"><img src="docs/ble-setup/floor.png" alt="Measured floor with A and B, two wall sections, an opening and a Save plan button."></a><figcaption>Example drawing with two laptop pins and a doorway.</figcaption></figure>
+</div>
+<aside>Plans stay in this browser on this device and website. Use the same address when returning. Import the plan and place pins separately on the viewer if needed. Changing a drawing does not recalibrate moved equipment.</aside>
+</section>
+<section id="assets">
+<div class="topic"><b>15</b>Devices   /   Monitoring more than one asset</div>
+<h2>Track another phone and test alerts</h2>
+<h3>Choose how to use Phone 2</h3>
+<p>For the simplest walk, keep Phone 2 as the viewer. To move both phones independently, each must support Android BLE advertising. Keep both advertisers in the foreground and monitor the dashboard on Laptop A. Both laptops still act as the two fixed receivers.</p>
+<figure style="--ph:187px"><a href="docs/ble-setup/devices.png" target="_blank" rel="noreferrer"><img src="docs/ble-setup/devices.png" alt="Session controls with Add asset, Reset placement and Export aggregate counts."></a><figcaption>The host manages assets, receiver placement and exports under Devices.</figcaption></figure>
+<ol>
+<li>On the host select <strong>Devices → New asset alias</strong>. Enter a unique name and choose <strong>Add asset</strong>. Enrol all phones before connecting receivers when possible. The limit is six assets.</li>
+<li>Select each asset in the toolbar, open <strong>Setup → Source</strong> and transfer its own UUID to its advertiser. Never use one UUID for two phones. Return to <a href="#beacon">step 08</a> for the advertising settings.</li>
+<li>Connect the two receiver programs once for the group. Each laptop listens for all enrolled identifiers. Select each phone and complete <a href="#check">calibration</a> separately.</li>
+<li>Use <strong>Devices</strong> to search for an asset, or use the selector on Track. Put one phone in each room, then swap them. Confirm the graph and movement history follow the selected asset.</li>
+</ol>
+<aside><strong>Adding an asset or selecting Reset placement</strong> stops receivers, clears current observations and resets calibration. Save what you need first. Generate new receiver codes and calibrate again after changing the setup.</aside>
+<h3>Demonstrate a restricted entry</h3>
+<p>If Station B was marked restricted when the session was created, wait for a confirmed Studio visit, then enter Office. Open <strong>Track → Receiver details → Recent activity</strong>. Look for the restricted-entry event. Confirm Studio again before expecting another Office entry alert.</p>
+<figure style="--ph:124px"><a href="docs/ble-setup/visits.png" target="_blank" rel="noreferrer"><img src="docs/ble-setup/visits.png" alt="History panel with time per room, last sighting and two visits."></a><figcaption>Example movement history for a single selected phone.</figcaption></figure>
+<p class="note">The event log and movement history serve different purposes. Full history expands the recent activity log, which keeps up to 100 session events.</p>
+</section>
+<section id="camera">
+<div class="topic"><b>16</b>Optional modes   /   separate demonstrations</div>
+<h2>Try cameras, simulation or replay</h2>
+<h3>Camera checkpoints</h3>
+<p>Use this mode if you want to demonstrate a phone being seen by a camera. It only reports sightings while the visual tag is visible. The camera feed stays on the laptop.</p>
+<ol>
+<li>Save your BLE results first. Stop the advertiser and press Ctrl+C in A3 and B1. In the host tab choose <strong>Setup → Source → Try camera checkpoints</strong>. Confirm that the current sensor configuration will reset.</li>
+<li>Connect Phone 1 to the shared network for this mode. Create separate invitations for camera A, camera B and a visual tag tied to the selected phone.</li>
+<li>On A open a separate browser profile or private window for camera A and keep the original host tab available. On B use its browser. On Phone 1 use the browser for the tag. Join from the shared dashboard, select the correct role, request access and approve each matching ID in the host tab.</li>
+<li>Allow camera access and click <strong>Start camera</strong> on both laptops. Keep each checkpoint visible in the foreground. Choose <strong>Show visual tag</strong> on Phone 1. Point its bright square toward one camera at a time, keeping the white border visible. Overlapping sightings may give an uncertain result.</li>
+<li>Stop the cameras, exit the tag screen and choose <strong>Return to BLE</strong> on the host. Restart advertising, generate fresh receiver codes and repeat calibration for BLE.</li>
+</ol>
+<h3>Simulation Lab and recorded replay</h3>
+<p>These experiments run in a separate Streamlit dashboard on A. Skip them for a normal Bluetooth walk. For first use, open another PowerShell window at A’s project folder. Create the optional environment and install its packages.</p>
+<div class="snippet"><pre>py -3.12 -m venv .venv</pre></div>
+<div class="snippet"><pre>.\.venv\Scripts\python.exe -m pip install -r requirements.txt</pre></div>
+<p>With A1 running, paste these four lines in that same optional window. Leave the window open.</p>
+<div class="snippet"><pre>$env:API_BASE_URL='http://127.0.0.1:8001'
+$env:LIVE_SITE_URL='http://127.0.0.1:8001/live'
+$env:DEMO_FIXTURES='false'
+.\.venv\Scripts\python.exe -m streamlit run app.py --server.address 127.0.0.1 --server.port 8501</pre></div>
+<p><a href="http://127.0.0.1:8501/?mode=sim">Simulation Lab</a> at <code>http://127.0.0.1:8501/?mode=sim</code> uses synthetic signals. Try Guided demo, drag devices, choose routes and compare algorithms, packet loss, interference and virtual receiver failures.</p>
+<p><a href="http://127.0.0.1:8501/?mode=replay">Recorded replay</a> at <code>http://127.0.0.1:8501/?mode=replay</code> plays the loaded records. Check source and model labels. The default backend uses sample replay data and a mock model. Select an asset, Start, Pause or Reset and inspect history and alerts. Keep any live hardware measurements separate from these examples.</p>
+</section>
+<section id="net-help">
+<div class="topic"><b>17</b>Troubleshooting   /   network</div>
+<h2>When a device cannot open the site</h2>
+<p>Start with the first failed check. If a phone opens the private site while B fails, keep the working server and sharing windows open. Check B first.</p>
+<h3>1 · Laptop A cannot open its local link</h3>
+<p>Check A1 for errors. From a separate normal PowerShell window on A, run the command below. Look for schemaVersion 1 and canReuseBeacon True. If the request fails, return to <a href="#server">step 05</a>. Starting a second server on the same port will give an address-in-use error.</p>
+<div class="snippet"><pre>Invoke-RestMethod 'http://127.0.0.1:8001/api/v1/live/preflight'</pre></div>
+<h3>2 · Tailscale says Logged out or a peer is missing</h3>
+<p>On the affected Windows laptop, open PowerShell and check the client. Reopen PowerShell after installing Tailscale if the command is missing.</p>
+<div class="snippet"><pre>tailscale status</pre></div>
+<p>If logged out, run the next command. Follow its sign-in link privately, connect to your intended network and repeat the status check.</p>
+<div class="snippet"><pre>tailscale up</pre></div>
+<p>If the wrong account is active, right-click the Tailscale icon in the Windows system tray. Select the current account, then choose the correct one or <strong>Add another account</strong>. Sign in and verify that both laptops are visible. Changing accounts only in the website may leave the Windows client on the previous network. <a href="https://tailscale.com/docs/features/client/fast-user-switching?tab=windows">Account switching instructions</a></p>
+<h3>3 · The private link fails</h3>
+<p>Check A2. Copy the full HTTPS name shown under Available within your tailnet. In a new terminal on A, check which port it shares.</p>
+<div class="snippet"><pre>tailscale serve status</pre></div>
+<p>Expect a private HTTPS address forwarding to <code>http://127.0.0.1:8001</code>. From B open the connection test URL in <a href="#network">step 06</a>. If B still cannot reach it, confirm that private DNS is enabled and ask the network owner to check device approvals and access rules. Avoid public sharing or bypassing certificate warnings.</p>
+<h3>4 · A QR link points back to the viewer</h3>
+<p>If the host was started on the local site of this same running server, try manual entry. On the phone open the shared HTTPS site ending in <code>/live</code>, select Join session and enter a fresh Viewer code from the original host tab. Similarly, laptop receivers can enter the shared origin manually. Keep the existing host tab open.</p>
+<p class="note">Official help · <a href="https://tailscale.com/docs/reference/tailscale-cli/up">Sign in</a> / <a href="https://tailscale.com/docs/features/tailscale-serve">Private sharing</a> / <a href="https://tailscale.com/docs/features/magicdns">Private DNS</a></p>
+</section>
+<section id="ble-help">
+<div class="topic"><b>18</b>Troubleshooting   /   stations</div>
+<h2>When the graph or room is missing</h2>
+<p>Open <strong>Track → Receiver details</strong> to see which laptop is listening, which one hears the beacon and how old the latest observations are.</p>
+<figure style="--ph:227px"><a href="docs/ble-setup/details.png" target="_blank" rel="noreferrer"><img src="docs/ble-setup/details.png" alt="Receiver panel with separate signal strengths, sample counts, median gaps and event history."></a><figcaption>Example with fresh signals on both sides and a restricted entry in Recent activity.</figcaption></figure>
+<table><thead><tr><th>What you see</th><th>What to check next</th></tr></thead><tbody>
+<tr><td>No Approve button</td><td>The receiver terminal must reach Waiting for host approval. If it is still at the code prompt, type the code and press Enter. If it says Approved, look for Joined. If it expired, follow <a href="#approve">step 10</a>.</td></tr>
+<tr><td>Station already assigned</td><td>Use lab-a on A and lab-b on B. Match the room on the host. Remove only a stale member under Setup and request a fresh code. Run one scanner per computer.</td></tr>
+<tr><td>Waiting for matching beacon</td><td>Bring Phone 1 beside that receiver. Check the active advertiser, complete Service UUID, permissions and Bluetooth radio. Confirm the UUID is in advertising data. Close competing scanner programs.</td></tr>
+<tr><td>Check pending</td><td>Each receiver needs five matches spanning five seconds within the last 15 seconds, including three in the last seven and one under three seconds old. Keep the screen awake. Check for large gaps in either terminal.</td></tr>
+<tr><td>Only one laptop hears it</td><td>Move to the midpoint. If one laptop is too far away, move both closer to the doorway while keeping them in separate rooms. Reset placement and recalibrate after moving a laptop.</td></tr>
+<tr><td>Uncertain or calibration fails</td><td>Hold still and repeat the indicated step. Similar readings may require more separation between laptop positions. Both must still hear the phone. For manual proximity, near and far medians must differ by at least 12 dB.</td></tr>
+</tbody></table>
+<h3>Optional radio-only check</h3>
+<p>Before enrolling, with no scanner running on that laptop, run this line. Enter the advertised UUID. A reading confirms local detection only. Stop with Ctrl+C before launching a receiver.</p>
+<div class="snippet"><pre>.\receiver\.venv\Scripts\python.exe .\receiver\receiver.py --diagnostic</pre></div>
+</section>
+<section id="restart">
+<div class="topic"><b>19</b>Field checklist   /   next session</div>
+<h2>Rehearse, save and restart</h2>
+<h3>Run a short acceptance test</h3>
+<table><thead><tr><th>Action</th><th>Expected result</th></tr></thead><tbody>
+<tr><td>Start in Studio</td><td>Both receivers are hearing the phone. Studio becomes the confirmed estimate. Move the phone toward A to check proximity.</td></tr>
+<tr><td>Walk to Office</td><td>Pause in the doorway, then stand inside Office. Expect a new visit after confirmation and an alert if Office is restricted.</td></tr>
+<tr><td>Stop advertising</td><td>Leave both receivers running. Current values clear after about five seconds. Signal Lost appears at 15 seconds. Unconfirmed time stops accumulating.</td></tr>
+<tr><td>Restart advertising</td><td>Use the same UUID. New readings should return, followed by a room estimate when both receivers agree. Return to Studio and inspect the history.</td></tr>
+<tr><td>Test a failure last</td><td>Press Ctrl+C in B1. A may still show signal and proximity. The room estimate should clear. B needs a fresh code and approval. Recalibrate both rooms after rejoining.</td></tr>
+</tbody></table>
+<h3>Save before ending</h3>
+<ol>
+<li>Use <strong>Devices → Export aggregate counts</strong> for a JSON summary. Save screenshots of Movement history and the graph for individual visits and readings. Avoid capturing codes or private links.</li>
+<li>Stop Phone 1’s advertiser and any cameras. Press Ctrl+C in A3 and B1. Choose <strong>End session</strong> in the original host tab and confirm. The viewer can select Leave.</li>
+<li>Press Ctrl+C in A2 to stop private sharing, then in A1 to stop the server. Also stop Streamlit if you launched it.</li>
+</ol>
+<aside><strong>Session limit</strong> · Observations and visits live in server memory for up to 90 minutes. End session and server restarts erase that data. The exported counts do not include a timeline. Saved floor plans remain in their browser.</aside>
+<h3>Next time, skip installation</h3>
+<p><strong>A1</strong> · Open PowerShell in the full project folder on A and start the server.</p>
+<div class="snippet"><pre>.\backend\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir .\backend --host 127.0.0.1 --port 8001 --workers 1 --no-access-log</pre></div>
+<p><strong>A2</strong> · Reconnect the three networked devices and start private sharing on A.</p>
+<div class="snippet"><pre>tailscale serve 8001</pre></div>
+<p>Open the shared <code>/live</code> address. Reuse the beacon UUID or update the advertiser. Issue fresh codes, approve the devices and recalibrate. See <a href="#session">steps 07 to 12</a>.</p>
+<label class="done"><input type="checkbox">I saved the results and stopped the demo.</label>
+</section>
+</main>
+<footer>BLE Asset Tracker · Windows setup and field guide · The guide does not read sensors, send data or join sessions.</footer>
+<script>
+const id=name=>document.getElementById(name);
+const chapters=Array.from(document.querySelectorAll('section'));
+chapters.forEach(s=>{
+  const label=s.querySelector('.topic b').textContent+'  '+s.querySelector('h1,h2').textContent;
+  id('chapters').add(new Option(label,s.id));
+});
+id('chapters').onchange=()=>{location.hash=id('chapters').value;};
+function position(){
+  const active=chapters.filter(s=>s.getBoundingClientRect().top<Math.min(innerHeight*.36,200)).pop()||chapters[0];
+  id('chapters').value=active.id;
+}
+position();
+window.addEventListener('scroll',position,{passive:true});
+const checks=Array.from(document.querySelectorAll('.done input'));
+function count(){
+  const n=checks.filter(x=>x.checked).length;
+  id('count').textContent=n+' / '+checks.length+' checks';
+  id('progress').max=checks.length;
+  id('progress').value=n;
+}
+checks.forEach(box=>box.onchange=count);
+count();
+id('printGuide').onclick=()=>window.print();
+// Keep links to local image files out of a shared printout.
+const pictures=document.querySelectorAll('figure a');
+window.addEventListener('beforeprint',()=>pictures.forEach(a=>a.removeAttribute('href')));
+window.addEventListener('afterprint',()=>pictures.forEach(a=>a.setAttribute('href',a.querySelector('img').getAttribute('src'))));
+for (const box of document.querySelectorAll('.snippet')) {
+  const button=document.createElement('button');
+  button.textContent='Copy';
+  button.onclick=async()=>{
+    const pre=box.querySelector('pre');
+    try {
+      await navigator.clipboard.writeText(pre.textContent);
+      button.textContent='Copied';
+    } catch {
+      const range=document.createRange();
+      range.selectNodeContents(pre);
+      getSelection().removeAllRanges();
+      getSelection().addRange(range);
+      button.textContent='Press Ctrl+C';
+    }
+    setTimeout(()=>button.textContent='Copy',2200);
+  };
+  box.append(button);
+}
+id('base').oninput=()=>{
+  id('links').hidden=true;
+  try{
+    const address=new URL(id('base').value.trim());
+    if(address.protocol!=='https:' || address.username || address.password || address.search || address.hash ||
+       !['/','/live','/live/'].includes(address.pathname) || ['localhost','127.0.0.1','[::1]'].includes(address.hostname)) throw Error();
+    id('origin').textContent=address.origin;
+    id('probe').href=address.origin+'/api/v1/live/preflight';
+    id('openApp').href=address.origin+'/live';
+    id('feedback').textContent='Open both links to verify the site. Use the receiver site when PowerShell asks for the origin.';
+    id('links').hidden=false;
+  }catch{
+    id('feedback').textContent='Enter the shared HTTPS address without join codes or other parameters.';
+  }
+};
+</script>
+</body>
+</html>

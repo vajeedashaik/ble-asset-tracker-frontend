@@ -78,8 +78,8 @@ class Receiver:
                 print(f"Asset {n} | Waiting for matching beacon. Check UUID in advertising data, power and permissions.")
                 continue
             t, value = rows[-1]
-            ready = (len(rows) >= 5 and t - rows[0][0] >= 5 and now - t < 2
-                     and sum(now - x < 3 for x, _ in rows) >= 3)
+            ready = (len(rows) >= 5 and t - rows[0][0] >= 5 and now - t < 3
+                     and sum(now - x < 7 for x, _ in rows) >= 3)
             gaps = [b[0] - a[0] for a, b in zip(rows, rows[1:])]
             cadence = f"{statistics.median(gaps):.2f}s" if gaps else "-"
             print(f"Asset {n} | last {value} dBm | age {now-t:.1f}s | {len(rows)} in 15s | "

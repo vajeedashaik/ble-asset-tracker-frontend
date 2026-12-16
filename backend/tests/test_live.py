@@ -1,6 +1,6 @@
 """Deterministic acceptance tests. No test clock or measurement injection routes in production."""
 from datetime import datetime, timezone, timedelta
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -22,11 +22,11 @@ class Room:
     def headers(self, user):
         return {"X-Tracker": "1", "Authorization": "Bearer "+(user or getattr(self, "host", ""))}
 
-    def post(self, path, user=None, status=200, **body):
-        if path in ("invite", "approve", "start", "tag", "configure", "end", "remove", "calibrate"):
+    def post(self, path, user=None, expected=200, **body):
+        if path in ("invite", "approve", "start", "tag", "configure", "end", "remove", "calibrate", "proximity"):
             body.setdefault("generation", self.generation)
         res = self.client.post(BASE+path, headers=self.headers(user), json=body)
-        assert res.status_code == status, (path, res.status_code)
+        assert res.status_code == expected, (path, res.status_code)
         return res.json()
 
     def get(self, path="snapshot", user=None, status=200):
@@ -58,6 +58,9 @@ class Room:
     def asset(self, index=0):
         return self.get()["assets"][index]
 
+    def history(self, index=0, user=None):
+        return self.get("snapshot?history=" + self.asset(index)["assetId"], user)["movement"]
+
 
 @pytest.fixture
 def room():
@@ -78,9 +81,9 @@ def test_roles_codes_and_identity(room):
     assert r.client.post(BASE+"create", json={}).status_code == 403
     assert r.client.post(BASE+"create", json={}, headers={"origin":"https://wrong","x-tracker":"1"}).status_code == 403
     code = r.post("invite", role="receiver", stationId="lab-a")["code"]
-    r.post("join", role="receiver", code=code, stationId="lab-b", status=403)
+    r.post("join", role="receiver", code=code, stationId="lab-b", expected=403)
     r.now += 121
-    r.post("join", role="receiver", code=code, stationId="lab-a", status=403)
+    r.post("join", role="receiver", code=code, stationId="lab-a", expected=403)
     viewer = r.join("viewer")
     assert r.get(user=viewer)["assets"][0]["alias"] == r.alias
     r.get("bindings", viewer, 403)
@@ -89,7 +92,7 @@ def test_roles_codes_and_identity(room):
     a = r.station("lab-a")
     r.post("start", a[0], 409)
     code = r.post("invite", role="receiver", stationId="lab-a")["code"]
-    r.post("join", role="receiver", code=code, stationId="lab-a", status=409)
+    r.post("join", role="receiver", code=code, stationId="lab-a", expected=409)
     batch = dict(a[1]["stream"], samples=[dict(observedAt=datetime.now(timezone.utc).isoformat(), sampleAgeMs=0,
                  rssiDbm=-60, sequence=1, bindingId=a[1]["bindings"][0]["bindingId"])])
     r.post("observations", viewer, 403, **batch)
@@ -143,13 +146,94 @@ def test_two_assets_sessions_and_generations(room):
     r.send(a,1)
     r.send(a,2,-79,index=1)
     assert [r.asset(i)["readings"][0]["rssiDbm"] for i in range(2)]==[-52,-79]
+    assert r.history(0)["assetId"] != r.history(1)["assetId"]
+    assert "movement" not in r.get()
+    other.get("snapshot?history=" + r.asset()["assetId"], status=404)
     assert other.asset()["state"]=="waiting"
     r.post("configure",source=CAMERA)
     r.generation += 1
     r.send(a,3,status=401)
     assert r.asset()["state"]=="waiting"
     assert "rssiDbm" not in str(r.get()) and "trace" not in str(r.get())
-    r.post("configure",source=BLE,generation=1,status=409)
+    r.post("configure",source=BLE,generation=1,expected=409)
+
+
+def test_reuse_advertiser_without_exposing_uuid_in_snapshot(room):
+    uuid = str(uuid4())
+    info = dict(alias="Phone", labA="Kitchen", labB="Studio")
+    room.post("create", **info, serviceUuid="unrelated", expected=422)
+    key = room.post("create", **info, serviceUuid=uuid.upper())["credential"]
+    assert room.get("bindings", key)[0]["uuid"] == uuid
+    assert uuid not in str(room.get(user=key))
+
+
+def test_proximity_holds_filter_hysteresis_loss_and_reconnection(room):
+    r = room
+    a = r.station("lab-a")
+    viewer = r.join("viewer")
+    target = dict(assetId=r.asset()["assetId"], stationId="lab-a")
+    seq = 0
+
+    def feed(value, count=6):
+        nonlocal seq
+        for _ in range(count):
+            seq += 1
+            r.send(a, seq, value)
+            r.now += 1
+        return r.asset()["readings"][0]
+
+    r.post("proximity", viewer, 403, **target, point="near")
+    r.post("proximity", expected=409, **target, point="near")
+    assert feed(-48, 1)["proximity"] is None
+    r.post("proximity", expected=409, **target, point="far")
+    r.post("proximity", **target, point="near")
+    r.post("proximity", expected=409, **target, point="near")
+    assert feed(-48, 8)["thresholds"]["next"] == "far"
+    r.post("proximity", **target, point="far")
+    far = feed(-78, 8)
+    assert far["thresholds"]["nearDbm"] == -58 and far["thresholds"]["farDbm"] == -68
+    assert far["proximity"] == "Far"
+    assert feed(-67)["proximity"] == "Far"
+    assert feed(-64)["proximity"] == "Medium"
+    assert feed(-50)["proximity"] == "Near"
+    spike = feed(-98, 1)
+    assert spike["filteredDbm"] == -50 and spike["rssiDbm"] == -98
+    assert feed(-59)["proximity"] == "Near"
+    assert feed(-61)["proximity"] == "Medium"
+    assert r.history(user=viewer)["visits"] == []
+    assert r.asset()["currentZone"] is None
+    last_seen = r.history()["lastSeenAt"]
+    r.now += 4
+    assert r.asset()["readings"][0]["filteredDbm"] is None
+    r.post("heartbeat", a[0], streamId=a[1]["stream"]["streamId"], status="scanning")
+    r.now += 10
+    assert r.asset()["readings"][0]["proximity"] == "Signal Lost"
+    assert r.history()["lastSeenAt"] == last_seen
+    assert feed(-80, 1)["proximity"] == "Far"
+    assert r.history()["lastSeenAt"] != last_seen
+    assert r.asset()["readings"][1]["proximity"] is None
+
+
+def test_insufficient_or_overlapping_proximity_measurements(room):
+    r = room
+    a = r.station("lab-a")
+    target = dict(assetId=r.asset()["assetId"], stationId="lab-a")
+    r.send(a, 1)
+    r.post("proximity", **target, point="near")
+    r.now += 8
+    assert "Too few" in r.asset()["readings"][0]["thresholds"]["message"]
+    r.send(a, 2)
+    for j, point in enumerate(["near", "far"]):
+        r.post("proximity", **target, point=point)
+        for i in range(4):
+            r.send(a, 3+4*j+i, -51-j)
+            r.now += 2
+    info = r.asset()["readings"][0]
+    assert "too similar" in info["thresholds"]["message"]
+    assert info["proximity"] is None
+    r.post("proximity", **target, point="near")
+    r.post("proximity", **target, point="cancel")
+    assert r.asset()["readings"][0]["thresholds"]["remaining"] is None
 
 
 def test_two_stations_calibration_walk_dropout_and_recovery(room):
@@ -172,24 +256,74 @@ def test_two_stations_calibration_walk_dropout_and_recovery(room):
     assert r.asset()["calibration"]["offset"]==5
     feed(-79,-52,8)
     assert r.asset()["currentZone"]=="lab-b"
+    assert [x["proximity"] for x in r.asset()["readings"]] == ["Far", "Near"]
+    visit = r.history()["visits"][0]
+    assert visit["active"] and visit["durationSeconds"] > 0
+    assert visit["lastSeenAt"] == r.asset()["lastConfirmedAt"]
+    assert datetime.fromisoformat(visit["lastSeenAt"]).tzinfo is not None
     feed(-52,-79,1)
     assert r.asset()["currentZone"]=="lab-b"
     feed(-55,-60,9)
     assert r.asset()["state"]=="uncertain"
+    assert not r.history()["visits"][0]["active"]
     feed(-79,-52,12)
     r.now+=5
     assert r.asset()["currentZone"] is None and r.asset()["lastConfirmedZone"]=="lab-b"
+    frozen = r.history()
+    r.now += 1
+    assert r.history() == frozen
     feed(-79,-52,1)
     assert r.asset()["currentZone"] is None
     feed(-79,-52,10)
     assert sum(e["alert"] for e in r.get()["events"])==1
     feed(-52,-79,12)
     assert r.asset()["currentZone"]=="lab-a"
+    assert r.asset()["readings"][0]["proximity"] == "Near"
     feed(-79,-52,12)
     assert sum(e["alert"] for e in r.get()["events"])==2
-    r.post("stop",b[0],streamId=b[1]["stream"]["streamId"])
+    history = r.history()
+    visits = history["visits"]
+    assert [v["stationId"] for v in visits[:3]] == ["lab-b", "lab-a", "lab-b"]
+    for side, seconds in history["secondsByRoom"].items():
+        assert seconds > 0 and seconds == sum(v["durationSeconds"] for v in visits if v["stationId"] == side)
+    r.post("stop",b[0],streamId=b[1]["stream"]["streamId"],status="failed")
     assert r.asset()["currentZone"] is None and r.asset()["stationCount"]==1
     assert r.asset()["position"] is None and not r.asset()["calibration"]["ready"]
+    assert r.get()["stations"][1]["status"] == "failed"
+    assert not r.history()["visits"][0]["active"]
+    assert r.history()["secondsByRoom"] == history["secondsByRoom"]
+    assert r.asset()["readings"][1]["thresholds"]["nearDbm"] is None
+    assert r.asset()["readings"][0]["proximity"] == "Far"
+    r.send(b, seq+1, status=401)
+    replacement = r.station("lab-b")
+    r.send(replacement, 1)
+    assert r.asset()["currentZone"] is None and r.asset()["stationCount"] == 2
+    assert r.asset()["readings"][1]["proximity"] is None
+    r.now += 16
+    assert r.asset()["state"] == "lost" and r.asset()["stationCount"] == 0
+    assert r.get()["stations"][1]["status"] == "offline"
+    assert r.history()["secondsByRoom"] == history["secondsByRoom"]
+    r.post("configure", source=BLE, addAlias="Second phone")
+    assert r.history()["secondsByRoom"] == history["secondsByRoom"]
+    assert r.history(1)["visits"] == []
+
+
+def test_sparse_asynchronous_pairs_and_dropout():
+    def sample(t, level):
+        return Sample(t, t, "", level, "")
+
+    rows = [[sample(i*2+shift, value) for i in range(7)] for shift,value in ((0,-52),(.6,-79))]
+    calibration = Calibration(started=0)
+    calibration.collect(rows, 15.6, Rules())
+    assert calibration.step == 1 and calibration.offset == 27
+    good = Calibration(step=5)
+    first = decide(BLE, rows, 12.6, 13.3, Decision(), good, new=True)
+    assert first.candidate == "lab-a"
+    rows[0].append(sample(14, -52))
+    rows[1].append(sample(14.6, -79))
+    confirmed = decide(BLE, rows, 14.6, 15.3, first, good, new=True)
+    assert confirmed.current == "lab-a"
+    assert decide(BLE, rows, 14.6, 17.1, confirmed, good).current is None
 
 
 def test_no_confirmation_by_poll_or_unpaired_packets():

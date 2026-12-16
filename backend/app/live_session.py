@@ -3,10 +3,11 @@ from collections import Counter, deque
 from dataclasses import dataclass, field
 from datetime import datetime, timezone, timedelta
 from secrets import token_urlsafe
+from statistics import median
 from uuid import uuid4
 
 from .errors import ApiError
-from .live_estimator import BLE, CAMERA, STATIONS, STEPS, Calibration, Decision, Rules, Sample, cadence, decide
+from .live_estimator import BLE, CAMERA, STATIONS, STEPS, Calibration, Decision, Proximity, Rules, Sample, cadence, decide
 
 
 def check(ok, message="Not permitted for this role.", status=403):
@@ -40,6 +41,14 @@ class Member:
 
 
 @dataclass
+class Visit:
+    station: str
+    entered: float
+    seen: float
+    active: bool = True
+
+
+@dataclass
 class Asset:
     alias: str
     id: str = field(default_factory=uid)
@@ -53,9 +62,27 @@ class Asset:
     confirmed_at: float | None = None
     confirmed_utc: str | None = None
     fresh: set = field(default_factory=set)
+    proximity: list = field(default_factory=lambda: [Proximity() for _ in STATIONS])
+    filtered: list = field(default_factory=lambda: [None for _ in STATIONS])
+    visits: list[Visit] = field(default_factory=list)
+    last_ble_seen: float | None = None
 
     def binding_info(self):
         return dict(assetId=self.id, alias=self.alias, uuid=self.uuid, bindingId=self.binding)
+
+    def record_room(self, room, new):
+        # Only time supported by both receivers counts. Polls, dropouts and
+        # uncertain intervals never extend a stay or bridge two visits.
+        visit = self.visits[-1] if self.visits else None
+        if visit and visit.active and room != visit.station:
+            visit.active = False
+        if not room or not new:
+            return
+        paired_at = min(rows[-1].time for rows in self.rows)
+        if visit and visit.active:
+            visit.seen = max(visit.seen, paired_at)
+        else:
+            self.visits.append(Visit(room, paired_at, paired_at))
 
 
 class Session:
@@ -74,6 +101,24 @@ class Session:
         self.tags = {}
         self.events = deque(maxlen=100)
         self.totals = Counter()
+        self.time_origin = None
+
+    def timestamp(self, instant):
+        return (self.time_origin + timedelta(seconds=instant)).isoformat()
+
+    def movement(self, asset_id):
+        asset = self.asset(asset_id)
+        totals = dict.fromkeys(STATIONS, 0.0)
+        visits = []
+        for visit in reversed(asset.visits):
+            seconds = visit.seen - visit.entered
+            totals[visit.station] += seconds
+            visits.append(dict(stationId=visit.station, enteredAt=self.timestamp(visit.entered),
+                               lastSeenAt=self.timestamp(visit.seen), durationSeconds=round(seconds, 2),
+                               active=visit.active))
+        return dict(assetId=asset.id, visits=visits,
+                    lastSeenAt=self.timestamp(asset.last_ble_seen) if asset.last_ble_seen is not None else None,
+                    secondsByRoom={key:round(value, 2) for key, value in totals.items()})
 
     def event(self, text, asset=None, alert=False):
         self.events.appendleft(dict(time=stamp(), text=text, source=self.source, generation=self.generation,
@@ -112,6 +157,7 @@ class Session:
                 a.rows[STATIONS.index(m.station)].clear()
                 if self.source == BLE:
                     a.calibration = Calibration()
+                    a.proximity[STATIONS.index(m.station)] = Proximity()
                 self.evaluate(a, now)
             self.event(f"{self.names[m.station]} · {status}")
         m.stream = None
@@ -129,7 +175,10 @@ class Session:
         self.tags.clear()
         self.source = source
         self.status = {s: "offline" for s in STATIONS}
-        self.assets = [Asset(a.alias, a.id, a.uuid) for a in self.assets]
+        for asset in self.assets:
+            asset.record_room(None, False)
+        self.assets = [Asset(a.alias, a.id, a.uuid, visits=a.visits, last_ble_seen=a.last_ble_seen)
+                       for a in self.assets]
         self.event("Configuration changed. Join stations again.")
 
     def tick(self, now):
@@ -145,7 +194,17 @@ class Session:
                     rows.popleft()
             if a.calibration.started is not None and now - a.calibration.started >= 15:
                 a.calibration.collect(a.rows, now, self.rules)
+                if a.calibration.ready:
+                    levels = a.calibration.room_levels
+                    for i, proximity in enumerate(a.proximity):
+                        if not proximity.manual:
+                            proximity.near = proximity.far = None
+                            proximity.fit(levels[i][i], levels[1-i][i])
                 self.event(a.calibration.message, a)
+            for proximity, rows in zip(a.proximity, a.rows):
+                if proximity.started is not None and now - proximity.started >= 8:
+                    proximity.collect(rows)
+                    self.revision += 1
             self.evaluate(a, now)
 
     def evaluate(self, a, now, new=False):
@@ -158,6 +217,12 @@ class Session:
         if d != a.decision:
             self.revision += 1
         a.decision = d
+        if self.source == BLE:
+            for i, rows in enumerate(a.rows):
+                values = [r.value for r in rows if now - r.time < self.rules.window]
+                a.filtered[i] = median(values) if values and STATIONS[i] in active else None
+                a.proximity[i].update(a.filtered[i])
+            a.record_room(d.current, new)
         if new and d.current:
             if d.current != a.confirmed:
                 alert = d.current == self.restricted
@@ -165,7 +230,8 @@ class Session:
                 self.event(("Restricted · " if alert else "") + text, a, alert)
                 self.totals[self.source + "_transitions"] += 1
                 self.totals[self.source + "_alerts"] += int(alert)
-            a.confirmed, a.confirmed_at, a.confirmed_utc = d.current, now, stamp()
+            confirmed_at = min(h[-1].time for h in a.rows) if self.source == BLE else a.last.time
+            a.confirmed, a.confirmed_at, a.confirmed_utc = d.current, confirmed_at, self.timestamp(confirmed_at)
 
     def start(self, m, now):
         check(m.station and m.approved)
@@ -213,10 +279,14 @@ class Session:
                 if t - previous[1] < .15 or (rows and t - rows[-1].time < .6):
                     continue
                 del m.pending[a.id]
-            r = Sample(t, now, stamp(lag), sample.rssiDbm, sample.observedAt)
+            if self.time_origin is None:
+                self.time_origin = datetime.now(timezone.utc) - timedelta(seconds=now)
+            r = Sample(t, now, self.timestamp(t), sample.rssiDbm, sample.observedAt)
             rows.append(r)
             if a.last is None or r.time >= a.last.time:
                 a.last = r
+                if self.source == BLE:
+                    a.last_ble_seen = t
             accepted += 1
             self.totals[self.source + "_observations"] += 1
             self.revision += 1
@@ -245,11 +315,14 @@ class Session:
                     confirmedAge=None if a.confirmed_at is None else now - a.confirmed_at,
                     lastObservedAt=a.last.utc if a.last else None, age=now-a.last.time if a.last else None,
                     stationCount=len(a.fresh), readings=[])
-        for s, h in zip(STATIONS, a.rows):
+        for i, (s, h) in enumerate(zip(STATIONS, a.rows)):
             reading = dict(stationId=s, age=now-h[-1].time if h else None,
                            receiptAge=now-h[-1].receipt if h else None, fresh=s in a.fresh)
             if self.source == BLE:
+                p = a.proximity[i]
+                level = "Signal Lost" if h and now - h[-1].time >= self.rules.lost else p.level
                 reading.update(cadence(h, now, self.rules), rssiDbm=h[-1].value if h else None,
+                               filteredDbm=a.filtered[i], proximity=level, thresholds=p.describe(now),
                                trace=[[round(now-r.time, 3), r.value] for r in h if now-r.time <= 30])
             data["readings"].append(reading)
         if self.source == BLE:

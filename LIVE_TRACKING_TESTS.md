@@ -1,6 +1,8 @@
-# Live tracking verification · 15 December 2026
+# Live tracking verification · 17 December 2026
 
-Windows, CPython 3.12.4, Bleak 3.1.0, FastAPI 0.165.2, Streamlit 1.41.1, Node 24.16.0 and desktop Chromium 156.0.8078.4. **Physical acceptance is blocked.** No phone, second radio, mobile TLS endpoint or physical position evidence was available. No success claim for a real walk, range, accuracy or 6G.
+**Physical check** · A Windows laptop received ten matching Android advertisements in a 16-second radio check. A separate run using the supplied Service UUID, an approved Bleak receiver, FastAPI and Chromium displayed eight observations from −98 to −54 dBm. The five-second median at inspection was −54.5 dBm. The dashboard withheld the room and proximity until calibrated. The physical two-room walk, shared HTTPS endpoint, mobile hardware and positioning accuracy remain unverified.
+
+**Software checks** · The dashboard suite passed 72 tests, the receiver passed 6 and the backend passed 73. The trained bundle and raw dataset checks were skipped because scikit-learn and the raw dataset were unavailable in this checkout's backend environment. Isolated browser tests with fixture data exercised the five calibration steps, per-room time, ambiguity, transitions, signal loss, recovery and a failed receiver. No test readings are part of the live app.
 
 ## Reproduction and evidence
 
@@ -28,9 +30,11 @@ $env:NODE_PATH = (Resolve-Path .venv\qa\node_modules).Path
 .\.venv\qa\node_modules\.bin\playwright.cmd install chromium
 $env:TEST_SITE = "http://127.0.0.1:8018"
 node tests/js/live.browser.cjs
+# Additional timed walk on the same disposable instance
+node tests/js/live.walk.cjs
 ```
 
-D **72 passed**, B **73 passed** with one Starlette TestClient deprecation warning, R **6 passed**, W **passed**. A second backend environment installed from pinned requirements passed `pip check` and all seven live tests. The launcher used a separate clean receiver environment with the locked Windows wheels. Python 3.11 and the mobile browsers were not run. [Receiver tests](receiver/test_receiver.py), [API tests](backend/tests/test_live.py), [Playwright procedure](tests/js/live.browser.cjs) and [operator procedure](DEMO.md).
+The backend emitted one Starlette TestClient deprecation warning. Python 3.11 and physical mobile browsers were not run. See the [receiver tests](receiver/test_receiver.py), [API tests](backend/tests/test_live.py), [browser checks](tests/js/live.browser.cjs), [timed walk](tests/js/live.walk.cjs) and [operator procedure](DEMO.md).
 
 In two W runs the same Node monotonic clock measured **546 ms and 757 ms** from completion of both synthetic batch requests to observing both dashboards updated. These loopback polling observations exclude sensor collection and dwell. They cannot establish venue performance. The design target is roughly two seconds after confirmation.
 
@@ -56,7 +60,7 @@ In two W runs the same Node monotonic clock measured **546 ms and 757 ms** from 
 | B03 | Restore the same advertising set and require fresh support | BLOCKED |
 | B04 | B rejected wrong stream and retained one-station signal. Actual credential swap and dropout pending | BLOCKED physical |
 | P01 | Join two Windows laptops and Safari while Android advertises | BLOCKED |
-| P02 | Local WinRT reported disabled. No verified repeated Android readings | BLOCKED |
+| P02 | Local WinRT and Bleak received repeated matching Android readings. The browser graph showed the same receiver's data. | PASS · one laptop |
 | P03 | Three BLE A → B → A passes with independent arrival times and per-station dBm | BLOCKED |
 | P04 | Stop, restore and remove one receiver during a physical walk | BLOCKED |
 | P05 | Three optical passes, obscured tag and restricted checkpoint with phone viewer | BLOCKED |
@@ -78,6 +82,10 @@ All current screenshots show automated fixtures. No invitation, visual token, fa
 
 The API under `/api/v1/live` issues single-use role codes, requires host approval and distinct station leases, then issues a stream via `start`. Each schema v1 batch carries session, generation, station, source and stream. Each sample carries increasing sequence, diagnostic UTC, monotonic sample age and either a binding with integer dBm or an opaque visual token. Synchronize clocks to within three seconds. Limit batches to 32 and drop samples older than 1.5 s at send. The server uses monotonic receipt minus age, keeps at most 60 seconds or 1,200 readings per pair and 100 events, and expires inactive streams after 15 s. Host configuration changes rotate the generation. Stop/restart rotates individual streams, preserving unaffected stations. Exports contain aggregate counts only. Run one process with no replicas.
 
-[Rules](backend/app/live_estimator.py) use 3 s medians, at least three readings per station and at most 2 s skew. Require 12 paired seconds per 15 s stage. Subtract the midpoint A−B median and check the expected direction in at least 80% of paired seconds. Set the lead to at least 6 dB or half the weaker training separation, then check independent visits before enabling zones. Require two seconds of advancing evidence on both sides and use a 3 dB retention margin. An unsupported zone clears immediately. Observations go stale at 5 s and lost at 15 s. Only a confirmed different zone rearms a restricted entry.
+[Room rules](backend/app/live_estimator.py) compare five-second medians. If either has fewer than three readings, both windows extend to seven seconds. Each receiver still needs three samples, the newest under three seconds old and at most two seconds apart. Each 15-second calibration hold needs five samples per side and at least four shared three-second intervals. The midpoint median difference corrects the receiver offset. At least 80% of paired intervals must support the expected direction. The entry margin is the greater of 6 dB and half the weaker measured separation. Two return visits check this margin. Both receivers must advance over at least two seconds before a room is confirmed. A 3 dB retention margin limits flicker. Loss of support clears the current room. Only a different confirmed room rearms a restricted entry.
+
+Proximity uses the receiver's five-second median. Room calibration measures near and distant reference levels for each receiver. Manual calibration uses two eight-second holds with at least three measurements spanning three seconds each. A separation of at least 12 dB is required. Boundaries sit at one third and two thirds of the measured interval, with a 2 dB release band. A manual calibration overrides automatic thresholds for that receiver and asset. Measurements go stale at 5 s and show Signal Lost at 15 s.
+
+The optional `snapshot?history=<assetId>` response lists visits newest first. Durations use the earlier of the two receivers' latest supported timestamps. Polls, uncertainty, disconnection and stale readings cannot extend visits. Visits are separate from the 100-event activity log. History remains in server memory until the session ends, times out after 90 minutes or the server restarts.
 
 A future ESP32 or gateway could use authenticated per-station transport, map device capability and clock quality into a versioned adapter, buffer only fresh observations and deduplicate by generation, stream and sequence at ingress. MQTT or cellular backhaul would use the same decision layer. No cellular protocol was tested. For X/Y first survey at least three non-collinear receivers in one metre-based floor frame, calibrate locally and predefine a spacing-based error limit. Reject stale, ill-conditioned, high-residual and out-of-bounds fixes. Record held-out point count, median and P90 metre error before enabling estimates with uncertainty. This build never supplies coordinates.

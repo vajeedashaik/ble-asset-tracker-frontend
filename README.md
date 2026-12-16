@@ -2,18 +2,31 @@
 
 The FastAPI site opens **Track** by default. Two foreground Windows receivers listen for the Android beacon. Streamlit still hosts recorded replay and Simulation Lab. “6G-ready” describes architectural intent only. See [DEMO.md](DEMO.md) for the operator checklist and [LIVE_TRACKING_TESTS.md](LIVE_TRACKING_TESTS.md) for measured results, limitations and the adapter contract.
 
+## Presenting at a hackathon
+
+Open the [presenter’s handbook (PDF)](output/pdf/BLE-Presenter.pdf) for the theory, a 90-second demo, practical use cases, a field-test worksheet and 60 viva questions with answers. Page 26 is a one-page stage reference. For shuffled practice questions and an interactive signal comparison, download [BLE-Presenter.html](BLE-Presenter.html) and open it in a browser. It works offline.
+
+## Start here on new Windows computers
+
+Open the [illustrated setup guide (PDF)](output/pdf/BLE-Setup.pdf) before installing anything. For copyable commands and a checklist, download the project using **Code → Download ZIP**, extract it and double-click [BLE-Setup.html](BLE-Setup.html) in the extracted folder. Keep the `docs` folder beside it for all 17 screenshots.
+
+1. **Laptop A** runs the server and first receiver. Keep the full extracted project here.
+2. **Laptop B** needs only [Laptop-B.zip](Laptop-B.zip). Transfer and extract that package. It includes a copy of the guide. Install its Python dependencies on B.
+3. **Phone 1** advertises in nRF Connect on Android. **Phone 2** joins as a browser viewer.
+
+Use port **8001** for the illustrated live walkthrough. The local link works on A only. Follow step 06 for a private HTTPS link before inviting other devices. For a missing approval request, see steps 09 and 10. The separate Streamlit and replay launch instructions later in this file use port 8000.
+
 ## Local live rehearsal
 
-Run from the integrated checkout containing `backend`, `receiver`, `simlab` and `run_all.ps1`. From the outer workspace first run `Set-Location .\ble-asset-tracker-frontend`. Use Windows PowerShell and Python 3.12 (tested with 3.12.4). Skip environment creation for an existing installation.
+On A open PowerShell in the folder containing `backend`, `receiver`, `simlab` and `run_all.ps1`. Use Python 3.12. Skip the first two lines for an existing installation.
 
 ```powershell
 py -3.12 -m venv backend\.venv
 .\backend\.venv\Scripts\python.exe -m pip install --no-cache-dir -r backend\requirements.txt
-Set-Location backend
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1 --no-access-log
+.\backend\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir .\backend --host 127.0.0.1 --port 8001 --workers 1 --no-access-log
 ```
 
-Open [Track](http://127.0.0.1:8000/live) on that PC. In another terminal, `Invoke-RestMethod http://127.0.0.1:8000/api/v1/live/preflight` must return schema version 1. The same startup was exercised on isolated ports 8017 and 8018. No frontend build or dataset is needed for live observations. Use a single worker. Restart erases every 90-minute session, grant and observation.
+Open [Track](http://127.0.0.1:8001/live) on that PC. In another terminal, `Invoke-RestMethod http://127.0.0.1:8001/api/v1/live/preflight` should return schema version 1 and `canReuseBeacon` set to true. No frontend build or dataset is needed for live observations. Use a single worker. Restart erases every 90-minute session, grant and observation.
 
 On **both** Windows laptops, from the integrated root, run `.\receiver\bootstrap.ps1` once. If local script execution is restricted, run `py -3.12 -m venv receiver\.venv` followed by `.\receiver\.venv\Scripts\python.exe -m pip install --no-cache-dir -r receiver\requirements.txt`. The receiver uses pinned Bleak 3.1.0 and HTTPX 0.28.1 in its own environment. Choose one command per laptop.
 
@@ -26,7 +39,16 @@ On **both** Windows laptops, from the integrated root, run `.\receiver\bootstrap
 .\receiver\.venv\Scripts\python.exe receiver\receiver.py --station lab-b
 ```
 
-Enter the same site origin and separate receiver codes when prompted. Approve each matching request under **Setup → Invite**. Browser logins are separate. The iPhone joins as Viewer, Android advertises in nRF Connect, and the host uses **Check** to collect five 15-second calibration stages. If supported, camera checkpoints require an explicit change of source and fresh codes. Stop the advertiser, press Ctrl+C on both receivers, stop any camera and choose **End session**. Close the server with Ctrl+C.
+### From first reading to room history
+
+1. Choose **Set up live tracking**. Name the asset and both rooms. If nRF Connect is already advertising, expand **Use an existing nRF Connect beacon** and enter its 128-bit Service UUID. Otherwise copy the generated UUID from **Setup → Source** into **Advertising data → Service UUID** in nRF Connect. Keep the advertiser on with fixed power.
+2. In **Setup → Invite**, generate a separate receiver code for each laptop. At each receiver prompt enter the site origin without `/live`, then that laptop's code. Match each request ID and approve within two minutes. For one laptop, use `http://127.0.0.1:8001`. For two laptops or a mobile viewer, use the same [trusted HTTPS origin](#private-https-for-the-four-device-walk) on every device. The Android beacon needs only Bluetooth.
+3. Open **Track**. The graph shows the last 30 seconds of actual readings. A higher value, such as −50 compared with −80 dBm, means a stronger signal. Walls, orientation and laptop radios affect the readings. The large number shows a five-second median at the estimated room's receiver, or the strongest receiver while the room is unknown.
+4. Open **Setup → Check**. With two laptops, hold the phone still for 15 seconds at each prompt, first at the midpoint, then near A, near B, back at A and back at B. Move before pressing **Start measurement**. If the signals overlap, adjust the placement and repeat. Room calibration also sets proximity when the difference is clear enough.
+5. For a single laptop or to refine a particular receiver, expand **Calibrate proximity by receiver**. Select the laptop, measure near it for eight seconds, then measure at the far edge of its room for eight seconds. **Near**, **Medium** and **Far** describe signal relative to that laptop. Each phone needs its own calibration.
+6. Expand **Movement history** for last detection, visits and time per room. Only confirmed time counts. **Radar and rooms** and **Receiver details** contain the other views. A mobile browser can join as a viewer using the QR invitation.
+
+The dashboard clears stale signal values after five seconds and shows **Signal Lost** after 15 seconds. With both receivers still connected, restarting the same advertiser restores tracking as fresh readings arrive. A failed receiver needs a new code and room calibration. Stop the advertiser, press Ctrl+C on each receiver, stop any cameras and choose **End session** when done. This clears the session and its movement history. Close the server with Ctrl+C.
 
 ### Private HTTPS for the four-device walk
 

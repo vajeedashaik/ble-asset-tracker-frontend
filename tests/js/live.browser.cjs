@@ -34,6 +34,31 @@ async function test(browser) {
     return p;
   }
   const p=await page();
+  // A floor can be prepared before enrollment and must survive a new page load.
+  await p.goto(url+'/live?view=floor');
+  await p.fill('#dimensions [name=width]','8');
+  await p.fill('#dimensions [name=depth]','5');
+  await p.click('#dimensions button');
+  await p.fill('#siteName','Test floor');
+  await p.locator('#layout').click({position:{x:160,y:140}});
+  await p.click('[data-tool=wall]');
+  await p.locator('#layout').click({position:{x:250,y:120}});
+  assert(await p.isDisabled('#savePlan'));
+  await p.locator('#layout').click({position:{x:250,y:260}});
+  await p.click('#savePlan');
+  await p.waitForSelector('#editPlan');
+  const planImage=await p.locator('#layout').screenshot();
+  await p.click('#newPlan');
+  await p.setInputFiles('#imageFile',{name:'scan.png',mimeType:'image/png',buffer:planImage});
+  await p.fill('#siteName','Test scan');
+  await p.click('#savePlan');
+  await p.waitForSelector('#editPlan');
+  await p.goto(url+'/live?view=floor');
+  await p.waitForSelector('#sites');
+  assert.equal(await p.locator('#sites option:checked').textContent(),'Test scan');
+  await p.selectOption('#sites',{label:'Test floor'});
+  await p.waitForFunction(()=>document.querySelector('#mapSize').textContent==='8 × 5 m');
+  await p.click('nav [data-page=track]');
   async function api(action,body,key) {
     const token=key||await p.evaluate(()=>sessionStorage.access);
     const res=await p.request.fetch(url+'/api/v1/live/'+action,{method:body?'POST':'GET',
@@ -73,6 +98,14 @@ async function test(browser) {
   await v.waitForSelector('#track');
   await p.click('[data-page=track]');
   await capture(p,'offline');
+  await p.click('#nextStep');
+  assert.equal(await p.inputValue('#inviteRole'),'receiver:lab-a');
+  await p.click('#issue button');
+  await p.waitForSelector('#receiverCommand');
+  const command=await p.textContent('#receiverCommand');
+  assert(command.includes('--station lab-a') && command.includes(url));
+  assert(!command.includes(await p.textContent('#code')));
+  await p.click('nav [data-page=track]');
   console.log('Create, QR join, host approval and disconnected state passed');
   const a=await enroll('receiver','lab-a'), b=await enroll('receiver','lab-b');
   async function emit(r,value) {
@@ -85,6 +118,19 @@ async function test(browser) {
   const submitted=performance.now();
   await p.waitForFunction(()=>document.querySelector('#support').textContent.startsWith('2 of'));
   await v.waitForSelector('text=Signal only');
+  await p.waitForFunction(()=>['lineA','lineB'].every(id=>document.getElementById(id).getAttribute('d')?.includes('L')));
+  assert.equal(await p.locator('#signalValue').textContent(),'-51');
+  assert.equal(await p.locator('#proximityNote').textContent(),'Calibration needed');
+  assert(!await p.isVisible('#radar'));
+  await capture(p,'dashboard');
+  await p.click('#views > summary');
+  await p.waitForSelector('.blip:visible');
+  const radius=()=>p.locator('.blip').evaluate(dot=>
+    Math.hypot(parseFloat(dot.style.left)-50,parseFloat(dot.style.top)-50));
+  const radiusA=await radius();
+  await p.selectOption('#radarStation','lab-b');
+  assert(await radius()>radiusA);
+  await p.selectOption('#radarStation','lab-a');
   console.log('Synthetic batch acknowledgments to both dashboards observed',Math.round(performance.now()-submitted),'ms');
   await capture(p,'signal');
   await p.click('#present');
@@ -92,10 +138,16 @@ async function test(browser) {
   assert(!await p.evaluate(()=>document.body.classList.contains('present')));
   await v.context().setOffline(true);
   await v.waitForSelector('#offline');
-  await p.waitForSelector('text=Stale observation');
+  await p.waitForSelector('#headline:text("Waiting for signal")');
+  assert.equal(await p.locator('#signalValue').textContent(),'—');
+  assert.equal(await p.locator('.blip:visible').count(),0);
+  assert.equal(await v.locator('.blip:visible').count(),0);
   await capture(p,'stale');
   await v.context().setOffline(false);
   await v.waitForSelector('#offline',{state:'hidden'});
+  await v.click('#movement > summary');
+  await v.waitForSelector('#lastDetection:text("Last seen")');
+  assert.equal(await v.locator('.visit').count(),0);
   console.log('Two synthetic senders, presentation, offline aging and stale UI passed');
   await p.click('#setup');
   await p.click('.steps [data-step=guide]');

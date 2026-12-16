@@ -1,15 +1,17 @@
 # Two-station walk • operator card
 
-Install once and verify the shared trusted URL using [README](README.md). Mark two separated laptop positions A and B, a shared midpoint, and one phone position near each laptop. Keep laptop lids, orientation and phone power fixed. Use a consenting team’s devices only. The Windows probe here found Bluetooth off. No handset or venue walk has passed yet.
+Install once and verify the shared trusted URL using [README](README.md). Mark two separated laptop positions A and B, a shared midpoint, and one phone position near each laptop. Keep laptop lids, orientation and phone power fixed. Use a consenting team’s devices only. Rehearse the two-room walk at each venue before presenting.
 
 ## Two-minute setup after installation
 
-1. **0–30 s** · Open Track on laptop A. Create tracked asset, name Lab A and Lab B and optionally mark B restricted. Copy the public service UUID from Setup. Start a new session for a fresh UUID.
+1. **0–30 s** · Open Track on laptop A. Name both rooms and optionally mark B restricted. Enter the existing Service UUID under **Use an existing nRF Connect beacon**, or copy the new public UUID from Setup after creating the asset.
 2. **30–60 s** · On Android, enable Bluetooth, grant Nearby devices in [nRF Connect](https://play.google.com/store/apps/details?id=no.nordicsemi.android.mcp) and check Advertiser support. Add a set with **Advertising data → Service UUID** containing that one 128-bit value. Omit name, service data, scan response, GATT and manufacturer fields. Prefer legacy non-connectable, balanced rate, 250–500 ms if offered. Start and keep awake. Labels and handset support require on-device verification. [Nordic](https://www.nordicsemi.com/Products/Development-tools/nRF-Connect-for-mobile) and [Android](https://developer.android.com/reference/android/bluetooth/le/AdvertiseData.Builder#addServiceUuid(android.os.ParcelUuid)) describe the capabilities.
 3. **60–100 s** · Setup → Invite. Issue separate lab-a and lab-b receiver codes. Run each [station command](README.md#local-live-rehearsal) on its own laptop. Enter the same origin and each code privately. Match request IDs and approve. Generate Viewer access, scan its join QR on iPhone or enter the code manually and approve. Codes expire in two minutes.
-4. **100–120 s** · Check both consoles against the dashboard. Each needs five matches spanning five seconds within 15 seconds, one under two seconds old and three in the last three seconds. Check the median interval. Only genuine callbacks count.
+4. **100–120 s** · Check both consoles against the dashboard. Each needs five matches spanning five seconds within 15 seconds, one under three seconds old and three in the last seven seconds. Check the median interval.
 
-**Before presenting, allow extra calibration and rehearsal time.** Stop just the Android advertising set. Confirm both readings age through 5 s and 15 s while the dashboard remains connected. Restart and require fresh evidence. Under Check collect 15 s each at midpoint, near A, near B and on separate return visits to A then B. Move before pressing Collect. If separation fails, use signal only. Reset placement after moving hardware. A receiver restart needs a new code and recalibration.
+**Before presenting, allow extra calibration and rehearsal time.** Stop just the Android advertising set. Confirm both readings age through 5 s and 15 s while the dashboard remains connected. Restart and wait for fresh readings. Under **Check**, collect 15 s each at midpoint, near A, near B and on separate return visits to A then B. Move before pressing **Start measurement**. If room separation fails, demonstrate signal and proximity. Reset placement after moving hardware. A receiver restart needs a new code and recalibration.
+
+**One-laptop rehearsal** · Under **Check → Calibrate proximity by receiver**, measure near the laptop and at the far edge of its room for eight seconds each. Walk between these points to demonstrate Near, Medium and Far. A single laptop leaves the room unknown.
 
 | Device | Can demonstrate after checks | If blocked |
 |---|---|---|
@@ -22,7 +24,7 @@ Install once and verify the shared trusted URL using [README](README.md). Mark t
 
 ## 60–90 second script
 
-Show the iPhone, name the asset and point to both actual measurements. Walk A → B, holding briefly for evidence and dwell. Explain that less-negative dBm means stronger signal, and the shaded area is an estimate. For cameras, show each checkpoint and explain the unseen gap. Stop advertising or cover the tag. Wait through stale and lost, restore, return to A and open one history event. Explain that coordinates need additional surveyed anchors and independent validation. Stop the source, stop cameras or press Ctrl+C, then End session.
+Show the viewer, name the asset and point to both signal traces. Walk A → B, holding briefly in each room. Explain that less-negative dBm means stronger signal. Similar signals can leave the room uncertain. Stop advertising, wait for Signal Lost, restore the advertiser and return to A. Open **Movement history** to show the transitions and how much time was confirmed in each room. For cameras, show each checkpoint and explain the unseen gap. Stop the source, stop cameras or press Ctrl+C, then End session.
 
 ## Observer log
 

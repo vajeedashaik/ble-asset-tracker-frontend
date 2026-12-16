@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-from .live_estimator import BLE, CAMERA, Calibration, cadence
+from .live_estimator import BLE, CAMERA, STATIONS, Calibration, cadence
 from .live_session import Asset, Member, Session, check
 
 WEB = Path(__file__).with_name("live_web")
@@ -31,6 +31,9 @@ class Create(Input):
     labA: Label
     labB: Label
     restricted: Station | None = None
+    serviceUuid: Annotated[str, StringConstraints(
+        pattern=r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    )] | None = None
 
 
 class Join(Input):
@@ -62,6 +65,12 @@ class Change(Generation):
 class Calibrate(Generation):
     assetId: str
     step: int
+
+
+class CalibrateProximity(Generation):
+    assetId: str
+    stationId: Station
+    point: Literal["near", "far", "cancel"]
 
 
 class Status(Input):
@@ -193,7 +202,7 @@ def install(app):
 
     @api.get("/preflight")
     async def preflight():
-        return dict(schemaVersion=1, experiments=os.getenv("EXPERIMENTS_URL", ""))
+        return dict(schemaVersion=1, canReuseBeacon=True, experiments=os.getenv("EXPERIMENTS_URL", ""))
 
     @api.post("/create")
     async def create(body: Create):
@@ -202,6 +211,8 @@ def install(app):
         check(body.labA.casefold() != body.labB.casefold(), "Give stations different names.", 422)
         now = registry.clock()
         s = Session(body, now)
+        if body.serviceUuid:
+            s.assets[0].uuid = body.serviceUuid.lower()
         registry.sessions[s.id] = s
         return s.admit(Member("host", now, approved=True))
 
@@ -285,18 +296,43 @@ def install(app):
         a = s.asset(body.assetId)
         check(s.source == BLE and a.calibration.started is None and a.calibration.step == body.step,
               "Check calibration step.", 409)
+        check(all(p.started is None and p.reference is None for p in a.proximity),
+              "Finish or cancel proximity calibration first.", 409)
         check(all(cadence(h, now, s.rules)["ready"] for h in a.rows), "Both stations need a recent cadence check.", 409)
         if a.calibration.ready:
             a.calibration = Calibration()
+            s.evaluate(a, now)
         a.calibration.started = now
         a.calibration.message = "Collecting paired readings"
         s.revision += 1
         return {}
 
+    @api.post("/proximity")
+    async def proximity(body: CalibrateProximity, state=Depends(host)):
+        s, now = state
+        current(s, body)
+        a = s.asset(body.assetId)
+        check(s.source == BLE and a.calibration.started is None, "Check the tracking source and room calibration.", 409)
+        p = a.proximity[STATIONS.index(body.stationId)]
+        if body.point == "cancel":
+            p.reference = p.started = None
+            p.message = ""
+        else:
+            check(p.started is None and (body.point == "near") == (p.reference is None),
+                  "Check the current proximity step.", 409)
+            check(body.stationId in a.fresh, "Wait for a fresh reading from this receiver.", 409)
+            p.started = now
+            p.message = "Hold the phone still."
+        s.revision += 1
+        return {}
+
     @api.get("/snapshot")
-    async def snapshot(state=Depends(auth)):
+    async def snapshot(history: str | None = None, state=Depends(auth)):
         s, m, now = state
-        return s.snapshot(m, now)
+        result = s.snapshot(m, now)
+        if history and s.source == BLE and m.approved:
+            result["movement"] = s.movement(history)
+        return result
 
     @api.post("/start")
     async def start(body: Generation, state=Depends(auth)):

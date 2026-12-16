@@ -21,7 +21,8 @@ def test_b04_adapter_receives_rssi_only_and_response_has_no_ground_truth():
     assert len(spy.calls) == 3
     for i, call in enumerate(spy.calls):
         assert call == {"A1": -60.0 - i, "A2": None}  # RSSI map only
-    blob = " ".join(a.model_dump_json() for a in store.history("demo-01", 10))
+    # The generated UTC timestamp can legitimately end in .999Z.
+    blob = " ".join(a.model_dump_json(exclude={"observed_at"}) for a in store.history("demo-01", 10))
     assert "true_" not in blob and "TRUTH-LEAK" not in blob and "999" not in blob
     assert all(a.x != 999.0 and a.room_id != "TRUTH-LEAK" for a in store.history("demo-01", 10))
 

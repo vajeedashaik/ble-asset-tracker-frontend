@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>BLE Asset Tracker</title>
 <link rel="stylesheet" href="/live/static/style.css">
+<link rel="stylesheet" href="/live/static/locations.css">
 <script defer src="/live/static/vendor/qrcode.js"></script>
 <script defer src="/live/static/vendor/jsQR.js"></script>
 <script type="module" src="/live/static/app.js"></script>
@@ -15,7 +16,7 @@
     <rect width="34" height="34" rx="10" fill="#14202b"/><circle cx="17" cy="17" r="11" fill="none" stroke="#8194ab"/>
     <circle cx="17" cy="17" r="7" fill="none" stroke="white"/><circle cx="17" cy="17" r="3" fill="#73afff"/>
   </svg>BLE Asset Tracker</span>
-  <nav><button data-page="track" aria-current="page">Track</button><button data-page="devices">Devices</button></nav>
+  <nav><button data-page="track" aria-current="page">Track</button><button data-page="floor">Floor plan</button><button data-page="devices">Devices</button></nav>
   <button id="setup" data-page="setup">Setup</button>
   <details id="menu"><summary aria-label="More options">•••</summary>
     <div class="popover">
@@ -29,26 +30,24 @@
   <p id="error" role="alert" hidden></p>
   <p id="offline" role="status" hidden></p>
   <p id="loading">Checking session…</p>
-  <section id="welcome" class="card center" hidden>
-    <svg class="intro" viewBox="0 0 380 140" fill="none" stroke-width="2" aria-hidden="true">
-      <rect x="2" y="20" width="175" height="100" rx="8" fill="#f4f7fc" stroke="#c1cddb" stroke-dasharray="6 5"/>
-      <rect x="203" y="20" width="175" height="100" rx="8" fill="#f4f7fc" stroke="#c1cddb" stroke-dasharray="6 5"/>
-      <g stroke="#627790" stroke-linejoin="round"><path d="M49 83V55h40v28m-46 0h52l-4 5H47zM291 83V55h40v28m-46 0h52l-4 5h-44z"/></g>
-      <circle cx="190" cy="70" r="56" stroke="#dbe7fc" fill="#fff"/><circle cx="190" cy="70" r="44" stroke="#9ebcf1" stroke-dasharray="3 5"/>
-      <rect x="172" y="39" width="36" height="62" rx="7" fill="#2056c7" stroke="#2056c7"/>
-      <path d="M185 94h10M183 64l14 12-7 6V58l7 6-14 12" stroke="white" stroke-linecap="round"/>
-    </svg>
-    <h1>Track an asset across two zones</h1>
-    <p>Start a session for your Android beacon and two Windows receivers, or join with a code from the host.</p>
-    <div class="actions"><button class="primary" data-page="create">Set up live tracking</button><button data-page="join">Join session</button></div>
+  <section id="welcome" class="card" hidden>
+    <div class="welcome-copy">
+      <h1>Find your asset indoors</h1>
+      <p>Use your Android phone as a beacon. One Windows laptop measures proximity. Two calibrated laptops can estimate the room.</p>
+      <div class="actions"><button class="primary" data-page="create">Set up live tracking</button><button data-page="join">Join session</button></div>
+    </div>
+    <div class="scope-preview" aria-hidden="true"><div class="scope"><div class="sweep"></div></div></div>
   </section>
   <section id="create" class="card narrow" hidden>
     <span class="eyebrow">New session · 90 minutes</span><h1>Set up your stations</h1>
     <form id="newSession">
-      <label>Asset alias<input required maxlength="32" name="alias" value="Lab phone"></label>
-      <label>Station A<input required maxlength="32" name="labA" value="Lab A"></label>
-      <label>Station B<input required maxlength="32" name="labB" value="Lab B"></label>
+      <label>Asset name<input required maxlength="32" name="alias" value="Lab phone"></label>
+      <label>Room for receiver A<input required maxlength="32" name="labA" value="Lab A"></label>
+      <label>Room for receiver B<input required maxlength="32" name="labB" value="Lab B"></label>
       <label>Restricted zone<select name="restricted"><option value="">None</option><option value="lab-a">Station A</option><option value="lab-b">Station B</option></select></label>
+      <details class="reuse"><summary>Use an existing nRF Connect beacon</summary>
+        <label>Service UUID<input name="serviceUuid" maxlength="36" autocomplete="off" spellcheck="false" placeholder="Paste the advertised UUID"></label>
+      </details>
       <button class="primary">Create tracked asset</button>
     </form>
   </section>
@@ -69,23 +68,149 @@
       <button id="present">Present</button>
     </div>
     <div id="track">
-      <h1 id="headline" aria-live="polite"></h1><p id="seen"></p>
-      <div class="grid">
-        <article class="card plan">
-          <div class="row"><h2 id="zoneTitle">Zones</h2><small>Not to scale</small></div>
-          <div id="rooms"></div>
-          <div class="row foot"><span id="support"></span><span id="margin"></span></div>
-        </article>
-        <article class="card evidence">
-          <div class="row"><h2 id="evidenceTitle"></h2><small id="scale"></small></div>
-          <div id="readings"></div><small id="chartNote"></small>
-        </article>
-      </div>
-      <article class="card log">
-        <div class="row"><h2>Recent activity</h2><button id="history">Full history</button></div>
-        <div id="events"></div>
+      <article class="monitor">
+        <div class="overview">
+          <div class="location">
+            <span class="metric-label" id="locationLabel">Estimated room</span>
+            <h1 id="headline" aria-live="polite"></h1>
+            <p id="seen"></p>
+          </div>
+          <div class="measure" id="proximityMetric">
+            <span class="metric-label">Proximity</span>
+            <strong id="proximity" aria-live="polite">—</strong>
+            <small id="proximityNote"></small>
+          </div>
+          <div class="measure" id="signalMetric">
+            <span class="metric-label">Signal strength</span>
+            <strong><span id="signalValue">—</span> <span id="signalUnit">dBm</span></strong>
+            <small id="signalNote"></small>
+          </div>
+        </div>
+        <div class="row cue" id="cue" hidden><span id="hint"></span><button id="nextStep"></button></div>
+        <section class="live-plot" id="livePlot">
+          <div class="row plot-header"><h2>Live signal</h2><div id="legend"></div></div>
+          <div class="plot-frame">
+            <div class="plot-ticks" id="plotTicks" aria-hidden="true"></div>
+            <div class="plot-inner">
+              <svg id="signalGraph" viewBox="0 0 900 180" preserveAspectRatio="none" role="img" aria-label="Signal strength over the last 30 seconds">
+                <path d="M0 1H900 M0 60H900 M0 120H900 M0 179H900" class="guides"/>
+                <path id="lineA" class="trace"></path><path id="lineB" class="trace"></path>
+              </svg>
+              <span id="emptyGraph">Waiting for a beacon</span>
+              <div class="time-axis"><span>30s ago</span><span>20s</span><span>10s</span><span>Now</span></div>
+            </div>
+          </div>
+        </section>
       </article>
-      <details class="card"><summary>Decision details</summary><p id="reason"></p><p id="diagnosis"></p></details>
+      <div class="secondary">
+        <details id="movement">
+          <summary>Movement history</summary>
+          <div class="panel-body">
+            <div class="row" id="roomTotals"></div>
+            <p id="lastDetection"></p><div id="visits"></div>
+            <small>Time includes confirmed observations only. History lasts until the session ends.</small>
+          </div>
+        </details>
+        <details id="views">
+          <summary id="viewsTitle">Radar and rooms</summary>
+          <div class="panel-body plan">
+            <div id="viewSwitch" class="row">
+              <div class="switch" role="group" aria-label="Tracking view">
+                <button id="showRadar" aria-pressed="true">Signal radar</button>
+                <button id="showZones" aria-pressed="false">Zones</button>
+              </div>
+              <select id="radarStation" aria-label="Radar receiver"></select>
+            </div>
+            <div id="radar">
+              <div class="scope-panel">
+                <div id="scope" class="scope" aria-hidden="true">
+                  <div class="sweep"></div>
+                  <span>−45</span><span>−60</span><span>−75</span><span>−90</span>
+                  <div id="blips"></div>
+                </div>
+                <div class="contacts">
+                  <div class="row"><strong id="contactCount"></strong><button id="pauseSweep">Pause sweep</button></div>
+                  <div id="contactList"></div>
+                </div>
+              </div>
+              <small>Stronger signals move inward. Rings show the 5-second median in dBm. Angles only separate devices on screen.</small>
+            </div>
+            <div id="zonePanel" hidden>
+              <div class="row"><h2 id="zoneTitle">Zones</h2><small>Not to scale</small></div>
+              <div id="rooms"></div>
+            </div>
+            <div class="row foot"><span id="support"></span><span id="margin"></span></div>
+          </div>
+        </details>
+        <details id="diagnostics">
+          <summary id="evidenceTitle">Receiver details</summary>
+          <div class="panel-body">
+            <div id="readings"></div><p id="reason"></p><p id="diagnosis"></p><small id="chartNote"></small>
+            <div class="row"><h3>Recent activity</h3><button id="history">Full history</button></div>
+            <div id="events"></div>
+          </div>
+        </details>
+      </div>
+    </div>
+    <div id="floor" hidden>
+      <div class="row floor-head">
+        <h1>Floor plan</h1>
+        <div class="actions">
+          <select id="sites" aria-label="Saved floor plan" hidden></select>
+          <button id="newPlan" hidden>New plan</button>
+        </div>
+      </div>
+      <div class="grid">
+        <article class="card map-card">
+          <div id="planStart">
+            <h2>Map a new location</h2>
+            <p>Import a top-down scan, a building plan or a photo of a sketch.</p>
+            <input id="imageFile" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+            <button class="primary" id="importPlan">Import image</button>
+            <small>PNG, JPEG or WebP · up to 15 MB</small>
+            <form id="dimensions">
+              <h3>Or draw from measurements</h3>
+              <div class="actions">
+                <label>Width (m)<input type="number" name="width" required step="0.1" min="1" max="500" placeholder="8"></label>
+                <label>Depth (m)<input type="number" name="depth" required step="0.1" min="1" max="500" placeholder="5"></label>
+              </div>
+              <button>Draw layout</button>
+            </form>
+            <button id="cancelNew" hidden>Cancel</button>
+          </div>
+          <div id="mapArea" hidden>
+            <div id="editTools" hidden>
+              <label>Location name<input id="siteName" maxlength="64" placeholder="Office · first floor"></label>
+              <div class="actions">
+                <button data-tool="a">Place A</button><button data-tool="b">Place B</button>
+                <button data-tool="wall">Wall</button><button id="undoPoint">Undo</button>
+              </div>
+              <p id="mapHint" role="status"></p>
+            </div>
+            <canvas id="layout" aria-label="Floor plan and receiver locations" aria-describedby="mapHint" tabindex="0"></canvas>
+            <div class="row">
+              <small id="mapSize"></small>
+              <div id="saveTools" class="actions" hidden><button id="cancelEdit">Cancel</button><button class="primary" id="savePlan">Save plan</button></div>
+              <div id="planActions" class="actions" hidden><button id="editPlan">Edit</button><button id="removePlan">Delete plan</button></div>
+            </div>
+          </div>
+          <p role="alert" id="mapError" hidden></p>
+        </article>
+        <div>
+          <article id="mapLive" class="card" hidden>
+            <h2 id="mapStatus"></h2>
+            <div id="mapReadings"></div>
+            <small>Pins mark receivers. A green ring highlights the selected asset’s current zone. The phone’s exact position is unknown.</small>
+          </article>
+          <article class="card" id="scanGuide">
+            <h2>Scan with Android</h2>
+            <p>On an ARCore phone, open <a href="https://play.google.com/store/apps/details?id=com.planscanner.app" target="_blank" rel="noreferrer">PlanScanner</a> and tap the floor corners in order. Close the outline and export a PNG.</p>
+            <canvas id="scanQR" aria-label="Google Play link for PlanScanner"></canvas>
+            <p>Transfer the PNG to this device, import it and mark each laptop. Check the layout against your room.</p>
+            <small>Plans and pins stay in this browser on this device. Save a separate plan for each location.</small>
+          </article>
+        </div>
+      </div>
     </div>
     <div id="devices" hidden>
       <h1>Devices</h1>
@@ -94,7 +219,7 @@
         <article class="card"><h2>Stations</h2><div id="stationList"></div><p id="role"></p></article>
       </div>
       <article id="management" class="card" hidden>
-        <h2>Session controls</h2><p>Adding an asset or changing station placement stops all sensors and clears calibration. Issue new codes afterwards.</p>
+        <h2>Session controls</h2><p>Enroll up to six devices. Select each asset under Setup → Source for its own beacon UUID. Adding an asset or changing placement stops receivers and clears calibration. Issue new codes after adding all devices.</p>
         <form id="add"><label>New asset alias<input required name="alias" maxlength="32"></label><button>Add asset</button></form>
         <div class="actions"><button id="reset">Reset placement</button><button id="export">Export aggregate counts</button></div>
       </article>
@@ -113,7 +238,7 @@
               <li>Enable Bluetooth. Open <a href="https://play.google.com/store/apps/details?id=no.nordicsemi.android.mcp" target="_blank" rel="noreferrer">nRF Connect for Mobile</a>, grant Nearby devices and check for Advertiser. If absent, check permissions and handset advertising support.</li>
               <li>Add an advertising set. Under <b>Advertising data → Service UUID</b>, enter only the 128-bit UUID above. Omit GATT services, service data, names, manufacturer bytes and scan-response fields.</li>
               <li>Prefer legacy non-connectable advertising, balanced rate (250–500 ms if offered) and fixed power. Remove optional fields if too large. Start, keep the screen awake and the app foregrounded.</li>
-              <li>Verify repeated measurements on both laptops, stop the advertising set until both traces expire, then restart. App labels may vary. No pairing required.</li>
+              <li>Invite one laptop to see signal strength. Invite a second for room tracking. Calibrate each phone under Check.</li>
             </ol>
           </div>
           <div id="cameraGuide" hidden><h2>Camera checkpoints</h2><p>Stop Android advertising. Invite two separate camera stations and one visual tag. Use a different device for each. Sightings require line of sight. Location between checkpoints is unknown.</p></div>
@@ -127,8 +252,12 @@
           </form>
           <div id="ticket" hidden>
             <h3 id="ticketRole"></h3><b id="code"></b><p id="expiry"></p>
+            <div id="receiverLaunch" hidden>
+              <p>Run this in PowerShell from the project folder. Enter the code above, then approve the matching request below.</p>
+              <code id="receiverCommand"></code>
+            </div>
             <canvas id="joinQR" aria-label="Join session QR"></canvas>
-            <div class="actions"><button id="copyLink">Copy URL</button><button id="copyCode">Copy code</button></div>
+            <div class="actions"><button id="copyCommand" hidden>Copy command</button><button id="copyLink">Copy URL</button><button id="copyCode">Copy code</button></div>
           </div>
           <p id="joinHelp"></p>
           <details id="launcher"><summary>Windows receiver commands</summary>
@@ -140,12 +269,23 @@
         </article>
         <article class="card" id="check" hidden>
           <h2 id="checkTitle"></h2><p id="cadence"></p>
-          <div id="calibration"><p id="instruction"></p><button class="primary" id="collect"></button><p id="progress"></p></div>
+          <div id="calibration">
+            <h3>Room calibration</h3>
+            <p id="instruction"></p><button class="primary" id="collect"></button><p id="progress" role="status"></p>
+            <details id="proximitySetup">
+              <summary>Calibrate proximity by receiver</summary>
+              <p>Room calibration sets proximity automatically when the readings separate clearly. For one laptop or finer control, measure two positions with this phone.</p>
+              <label>Receiver<select id="proximityStation"></select></label>
+              <p id="thresholdInfo"></p><p id="pointHint"></p>
+              <div class="actions"><button class="primary" id="capturePoint"></button><button id="cancelPoint">Cancel</button></div>
+              <p id="pointStatus" role="status"></p>
+            </details>
+          </div>
           <button data-page="track">View tracker</button>
         </article>
         <article class="card"><h2>Access requests &amp; members</h2><div id="members"></div></article>
       </div>
-      <article class="card"><h2>Preflight</h2><p id="preflight"></p><p>Both laptops and the iPhone need the same trusted HTTPS origin. Verify the site on each device. Loopback works on this computer only. A browser viewer never measures Bluetooth.</p></article>
+      <details class="card"><summary>Connection details</summary><p id="preflight"></p><p>Both laptops and any viewers need the same trusted HTTPS address. The local address works on this computer only.</p></details>
     </div>
     <article class="card" id="camera" hidden>
       <h2>Camera station</h2>
